@@ -74,6 +74,6 @@ export function browserAPIRefusal(request: Request, env: Record<string, string |
 	const site = request.headers.get("sec-fetch-site");
 	const origin = request.headers.get("origin");
 	if ((site !== null && site !== "same-origin") || (origin !== null && origin !== subscriptionRequestOrigin(request))) {
-		return "Cross-site requests to the LearnHarness API are not allowed.";
+		return "Cross-site requests to the LockedIn API are not allowed.";
 	}
 }

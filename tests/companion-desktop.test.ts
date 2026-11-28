@@ -27,7 +27,8 @@ describe("the app is LockedIn, not the engine it is built on", () => {
 		assert.match(yml, /^appId: com\.lockedin\.companion$/m);
 	});
 	it("nothing the packager reads still names the engine's app or its author's Apple team", () => {
-		const live = yml.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
+		// The copyright line credits the engine, as its licence requires (V-112); nothing else may name it.
+		const live = yml.split("\n").filter((l) => !l.trim().startsWith("#") && !l.startsWith("copyright:")).join("\n");
 		assert.doesNotMatch(live, /LearnHarness|learnharness|amosblomqvist/);
 		assert.doesNotMatch(JSON.stringify(pkg.scripts), /APPLE_TEAM_ID|APPLE_KEYCHAIN_PROFILE|JS6XN22HY6/);
 		assert.equal(pkg.desktopName, "lockedin.desktop");

@@ -14,6 +14,11 @@
 # LockedIn (v4.0, V-110): the id cannot change after release.
 appId: com.lockedin.companion
 productName: LockedIn
+# LockedIn (v4.0, V-112): what "About LockedIn" and Finder's Get Info show.
+# The group first; the engine's author stays credited, as its licence
+# (AGPL-3.0) requires. Without this line the packager writes the engine
+# author's name alone, from package.json's author.
+copyright: "© 2026 LockedIn (HCI Group 14, University of Birmingham). Built on LearnHarness © Amos Blomqvist, AGPL-3.0."
 directories:
   output: dist
 # Icons. LockedIn (v4.0): one flat drawing on every system, build/icon-flat.svg

@@ -95,13 +95,13 @@ export class LearnHarnessEngine implements SessionEngine {
 	) {}
 
 	private chatId(session: CompanionSession): string {
-		if (!session.chatId) throw new EngineError("no_chat", "session has no LearnHarness chat");
+		if (!session.chatId) throw new EngineError("no_chat", "this session has no tutor chat yet");
 		return session.chatId;
 	}
 
 	private record(session: CompanionSession): LhMessage[] {
 		const messages = this.port.messages(this.chatId(session));
-		if (!messages) throw new EngineError("chat_missing", "the LearnHarness chat is gone", 410);
+		if (!messages) throw new EngineError("chat_missing", "this session's tutor chat is gone", 410);
 		return messages;
 	}
 
@@ -109,7 +109,7 @@ export class LearnHarnessEngine implements SessionEngine {
 		const res = await this.port.send(chatId, input);
 		if (res.status === 200) return;
 		if (res.status === 409) throw conflict("turn_running", res.error);
-		if (res.status === 400) throw badRequest(res.error ?? "LearnHarness refused the input");
+		if (res.status === 400) throw badRequest(res.error ?? "the tutor could not take that");
 		// 503 models_not_configured / provider_key_missing land here: the
 		// checkpoint's "no setup" condition is unmet; the fallback can take over.
 		throw new EngineError(res.code ?? `lh_${res.status}`, res.error, res.status === 503 ? 503 : 502);

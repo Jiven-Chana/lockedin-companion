@@ -63,3 +63,13 @@ Modifications made for LockedIn (from 14 November 2026):
     the updater fixture stands in for the Mac updater too; the refusal
     wording follows desktop-access.ts.
   - docs/desktop-release.md is rewritten as LockedIn's own runbook.
+  - v4.0, the name (DECISIONS V-112): what a student is shown says LockedIn.
+    electron/chatgpt.cjs (the name ChatGPT's sign-in page is asked under,
+    and the browser tab afterwards), electron/subscriptions.cjs,
+    src/agent/chatgpt-stream.ts (what the model is told its tools are),
+    src/agent/claude-code/launch.ts, src/core/plugins.ts,
+    src/server/claude-code.ts, src/server/desktop-access.ts and
+    src/server/web-subscription-http.ts (messages), and
+    tests/chatgpt-auth.test.ts. electron-builder.yml sets the copyright
+    line, which keeps the engine's author credited. The engine's own name
+    stays in NOTICE, LICENSE, README and the credit in Me.
