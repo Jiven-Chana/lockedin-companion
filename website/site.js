@@ -323,3 +323,94 @@ const MAP_SAYS = {
 	$('[data-progress="reset"]').addEventListener("click", () => { done = 0; draw(); });
 	draw();
 }
+
+// ─── part 1: the phone ───────────────────────────────────────────────────────
+// The phone app's own screens and words (relay/web/app.js), cut down: a
+// question after a lecture, a study block that starts or moves, and a round
+// of practice. Every screen is drawn from the state below; nothing is sent.
+{
+	const screen = $("[data-phone-screen]");
+	const QUESTIONS = [
+		{ stem: "A perceptron outputs 1 when the weighted sum of its inputs is…", options: ["equal to the number of inputs", "above its threshold", "exactly zero"], right: 1, slide: 48 },
+		{ stem: "In a perceptron, what does a weight do?", options: ["Says how much one input counts", "Counts the inputs", "Sets the output to zero"], right: 0, slide: 52 },
+	];
+	const ABOUT = {
+		lecture: ["One question when your lecture ends", "It comes when the lecture is over and your timetable says you are free, and it says why now. Answer one and stop, or keep going. What you leave is saved, never overdue."],
+		block: ["A study block that tells you where to start", "At the time you kept, your phone gives the goal and the first step. Start it, say where you are if that helps, or move it: the block goes to your next free gap."],
+		practise: ["A spare minute", "Five questions from your own slides, any time: on the bus, in a queue. What you answer is on your laptop when you next open it."],
+	};
+	let scenario = "lecture";
+	const show = (...kids) => screen.replaceChildren(...kids.filter(Boolean));
+	const button = (text, onClick, cls = "btn") => { const b = el("button", { class: cls, type: "button", text }); b.addEventListener("click", onClick); return b; };
+	const lock = (time, date, app, title, body, onTap) => {
+		const card = el("button", { class: "notif mod-tangerine", type: "button" }, el("span", { class: "notif-app" }, el("i", { "aria-hidden": "true" }), `${app} · now`), el("b", { text: title }), el("span", { class: "small", text: body }));
+		card.addEventListener("click", onTap);
+		show(el("div", { class: "phone-time", text: time }), el("div", { class: "phone-date", text: date }), card, el("span", { class: "small quiet phone-tap", text: "Tap the notification" }));
+	};
+
+	/** One question. `after` draws what comes under the feedback. */
+	function question(i, head, why, after) {
+		const q = QUESTIONS[i];
+		const opts = q.options.map((text, n) => {
+			const o = button(text, () => {
+				const right = n === q.right;
+				for (const [k, other] of opts.entries()) { other.disabled = true; if (k === q.right) other.classList.add("is-answer"); }
+				if (!right) o.classList.add("is-miss");
+				show(el("p", { class: "eyebrow small", text: head }), el("div", { class: "phone-panel mod-tangerine" }, el("h4", { text: q.stem }), ...opts), el("div", { class: `phone-fb ${right ? "right" : "miss"}` }, el("b", { text: right ? "✓ Right." : `Not quite: ${q.options[q.right].toLowerCase()}.` }), el("div", { class: "small", text: `Neural Computation · slide ${q.slide}` })), el("div", { class: "phone-spacer" }), ...after());
+			}, "opt");
+			return o;
+		});
+		show(el("p", { class: "eyebrow small", text: head }), why ? el("p", { class: "small quiet", text: `Why now: ${why}` }) : null, el("div", { class: "phone-panel mod-tangerine" }, el("h4", { text: q.stem }), ...opts));
+	}
+	const message = (title, line, ok) => show(el("div", { class: "phone-spacer" }), el("h4", { text: title }), el("p", { text: line }), el("div", { class: "phone-spacer" }), button("OK", ok, "btn primary"));
+
+	const FLOWS = {
+		lecture() {
+			lock("11:02", "Monday 30 November", "LockedIn", "Neural Computation just finished. One question:", QUESTIONS[0].stem, () =>
+				question(0, "Question 1 of 2", "after Neural Computation · you're free until 13:00", () => [
+					button("Keep going here", () => question(1, "Question 2 of 2", null, () => [button("Done", () => message("That's all 2", "3 more on your laptop, with the tutor. Your answers are already there.", FLOWS.lecture), "btn primary")]), "btn primary"),
+					button("Save the rest for later", () => message("Saved.", "The other question waits for your next free gap. Nothing is overdue.", FLOWS.lecture)),
+				]));
+		},
+		block() {
+			const when = () => show(el("h4", { text: "When suits you better?" }), el("p", { class: "small", text: "The rest of the block moves there. Nothing is marked missed." }), el("div", { class: "phone-spacer" }),
+				button("Pick for me: next free gap", () => moved("Wed 11:00"), "btn primary"), button("Thu 16:00", () => moved("Thu 16:00")), button("Back", start, "link small"));
+			const moved = (to) => message(`Moved to ${to}.`, "LockedIn will notify you then, and not before.", FLOWS.block);
+			const running = (tip) => show(el("p", { class: "eyebrow small", text: "Study block · 25 min left" }), el("h4", { text: "Put your phone face down." }), tip ? el("p", { class: "small", text: tip }) : null, el("div", { class: "phone-box" }, el("b", { text: "First step: " }), "slide 48, one question"), el("div", { class: "phone-spacer" }),
+				button("Open on my laptop", () => message("It's waiting on your laptop.", "Open LockedIn on your laptop: your answers are already there.", FLOWS.block), "btn primary"), button("End block", () => message("Block ended.", "Nothing is lost: the session waits on your laptop.", FLOWS.block)));
+			const TIPS = { Desk: "At your desk. Phone face down, out of reach if you can.", Bed: "Phone across the room, if you can.", "Café": "Headphones on, phone face down." };
+			let place = null;
+			function start() {
+				const chips = ["Library", "Desk", "Bed", "Café", "On the move"].map((p) => {
+					const c = button(p, () => {
+						place = place === p ? null : p;
+						if (place === "On the move") return show(el("h4", { text: "On the move" }), el("p", { text: "Not a good moment for a full block. One question now, and the rest when you sit down?" }), el("div", { class: "phone-spacer" }),
+							button("Answer one question now", () => question(0, "Question 1 of 3", null, () => [button("Move the rest", when, "btn primary")]), "btn primary"), button("Just move the block", when));
+						start();
+					}, "chip");
+					c.setAttribute("aria-pressed", String(place === p));
+					return c;
+				});
+				show(el("p", { class: "eyebrow small", text: "Study block" }), el("div", { class: "phone-box" }, el("b", { text: "Goal: " }), "Perceptrons, from Monday's lecture"), el("div", { class: "phone-box" }, el("b", { text: "First step: " }), "slide 48, one question"),
+					el("p", { class: "small" }, el("b", { text: "Where are you? " }), el("span", { class: "quiet", text: "(optional)" })), el("div", { class: "row" }, ...chips), el("p", { class: "small quiet", text: "You tell us. We never track your location." }), el("div", { class: "phone-spacer" }),
+					button("Take the first step", () => running(TIPS[place] ?? null), "btn primary"), button("Not now", when));
+			}
+			lock("14:00", "Tuesday 1 December", "LockedIn", "Tue 14:00 · your study block", "Perceptrons. First step: slide 48, one question.", start);
+		},
+		practise() {
+			let done = 0;
+			const next = () => question(done % QUESTIONS.length, `Practise · question ${done + 1} of 5`, null, () => { done++; return [done < 5 ? button("Another one", next, "btn primary") : null, button("Done for now", FLOWS.practise)]; });
+			show(el("h4", { text: "Good afternoon" }), el("div", { class: "phone-box" }, el("b", { text: "Next: " }), "your study block, Tue 14:00"), el("div", { class: "phone-panel mod-tangerine" }, el("h4", { text: "Practise" }), el("p", { text: "Five questions, any time." }), button("Neural Computation", next, "opt")), el("div", { class: "phone-spacer" }), el("p", { class: "small quiet", text: "Your week, your blocks and settings are here too." }));
+		},
+	};
+	function choose(name) {
+		scenario = name;
+		for (const b of $$("[data-phone]")) b.setAttribute("aria-pressed", String(b.dataset.phone === name));
+		$("[data-phone-title]").textContent = ABOUT[name][0];
+		$("[data-phone-about]").textContent = ABOUT[name][1];
+		FLOWS[name]();
+	}
+	for (const b of $$("[data-phone]")) b.addEventListener("click", () => choose(b.dataset.phone));
+	$("[data-phone-again]").addEventListener("click", () => choose(scenario));
+	choose("lecture");
+}

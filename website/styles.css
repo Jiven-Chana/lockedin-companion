@@ -92,6 +92,43 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px) 40px
 .stat { display: flex; align-items: baseline; gap: 10px; padding: 14px 18px; }
 .num { font-size: 2.4rem; font-weight: 800; line-height: 1; }
 
+/* the two parts */
+.two-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 14px; }
+.part { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-decoration: none; box-shadow: 8px 8px 0 var(--edge); transition: transform 90ms ease, box-shadow 90ms ease; }
+.part:hover { transform: translate(-1px, -1px); box-shadow: 9px 9px 0 var(--edge); }
+.part-n { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 16px; background: var(--mod); color: var(--on); border: 3px solid var(--on); font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 1.5em; font-weight: 800; }
+.part h3 .quiet { font-weight: 700; }
+
+/* part 1: a phone you can tap. The screen is the phone app's own: ink on paper, one panel in a module's colour. */
+.phone-stage { display: flex; justify-content: center; }
+.phone { position: relative; width: min(340px, 100%); min-height: 620px; padding: 14px; border-radius: 44px; background: var(--bar); border: 3px solid var(--edge); box-shadow: 10px 10px 0 var(--edge); display: flex; }
+.phone-notch { position: absolute; top: 22px; left: 50%; width: 92px; height: 22px; margin-left: -46px; border-radius: 12px; background: var(--bar); z-index: 2; }
+.phone-screen { flex: 1 1 auto; min-width: 0; border-radius: 32px; background: var(--paper); color: var(--ink); padding: 56px 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.phone-screen > * { animation: rise 200ms ease-out; }
+.phone-screen h4 { margin: 0; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 1.5rem; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+.phone-screen .btn { width: 100%; }
+.phone-screen .chip { min-height: 36px; border-color: var(--edge); background: var(--card); color: var(--ink); }
+.phone-screen .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.phone-time { align-self: center; font-family: "Bricolage Grotesque", system-ui, sans-serif; font-size: 3.4rem; font-weight: 800; line-height: 1; margin-top: 18px; }
+.phone-date { align-self: center; margin-bottom: 18px; color: var(--quiet); font-weight: 700; }
+.notif { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 14px; text-align: left; font: inherit; color: var(--ink); background: var(--card); border: 3px solid var(--edge); border-radius: 18px; box-shadow: 4px 4px 0 var(--edge); cursor: pointer; transition: transform 90ms ease, box-shadow 90ms ease; }
+.notif:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--edge); }
+.notif-app { display: flex; align-items: center; gap: 6px; font-size: 0.78em; font-weight: 700; color: var(--quiet); }
+.notif-app i { width: 14px; height: 14px; border-radius: 4px; background: var(--mod); border: 2px solid var(--edge); }
+.phone-tap { align-self: center; margin-top: 6px; }
+.phone-panel { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: var(--mod); color: var(--on); border: 3px solid var(--on); }
+.phone-panel .opt { min-height: 46px; padding: 8px 12px; font-size: 0.95em; box-shadow: 3px 3px 0 var(--on); }
+.phone-panel h4 { font-size: 1.2rem; }
+.phone-box { padding: 10px 12px; border-radius: 14px; border: 2px solid var(--edge); background: var(--card); }
+.phone-fb { padding: 10px 12px; border-radius: 14px; border: 3px solid var(--on); background: var(--on-card); color: var(--on); }
+.phone-fb.right { background: var(--mint); }
+.phone-fb.miss { background: var(--lilac); }
+.phone-spacer { flex: 1 1 auto; }
+.phone-demo { border-top: none; padding-top: 0; }
+.phone-demo .tabs { margin-bottom: 0; }
+.phone-demo .tabs button { padding: 8px 13px; }
+.phone-demo .tabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
 /* a demo: words on one side, the working thing on the other */
 .demo { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: clamp(20px, 4vw, 48px); align-items: center; padding: 28px 0; border-top: 3px solid var(--sand); }
 .demo.flip { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
@@ -168,6 +205,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px) 40px
 
 /* getting started: three blocks */
 .tower { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.tower.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .tower.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tower li { display: flex; flex-direction: column; gap: 8px; box-shadow: 6px 6px 0 var(--edge); }
 .step-n { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: var(--mod); color: var(--on); border: 3px solid var(--on); font-size: 1.3em; font-weight: 800; }
 
@@ -200,7 +239,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px) 40px
 	.hero, .demo, .demo.flip, .pane { grid-template-columns: minmax(0, 1fr); }
 	.slot { padding: 4px 5px; font-size: 0.7em; overflow-wrap: anywhere; }
 	.demo.flip .demo-words { order: 0; }
-	.tower, .grid-3 { grid-template-columns: minmax(0, 1fr); }
+	.tower, .tower.four, .grid-3, .two-grid { grid-template-columns: minmax(0, 1fr); }
 	.bar nav { display: none; }
 	.bar-cta { margin-left: auto; }
 	.idea { width: min(190px, 100%); }

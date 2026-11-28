@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<meta name="theme-color" content="#1F1B2D" />
 	<title>LockedIn: a study companion that teaches from your own slides</title>
-	<meta name="description" content="LockedIn turns your own lecture slides into a map of ideas, short explainers and questions, and teaches you with your own ChatGPT account. Free, for Mac, Windows and Linux." />
+	<meta name="description" content="LockedIn is a study companion in two parts: your phone gets you started when your lecture ends, and your laptop teaches you from your own slides with your own ChatGPT account. Free, for Mac, Windows and Linux." />
 	<link rel="icon" href="icon.svg" type="image/svg+xml" />
 	<!-- The two typefaces the app itself uses. The page reads in the system's own fonts until, or unless, they arrive. -->
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -24,7 +24,8 @@
 			<span>LockedIn</span>
 		</a>
 		<nav aria-label="On this page">
-			<a href="#try">Try it</a>
+			<a href="#phone">Phone</a>
+			<a href="#laptop">Laptop</a>
 			<a href="#install">Install</a>
 			<a href="#privacy">Your data</a>
 		</nav>
@@ -37,7 +38,7 @@
 			<div class="hero-words">
 				<p class="eyebrow">A study companion for university</p>
 				<h1 id="hero-h">Learn what your lectures taught, from your own slides.</h1>
-				<p class="lead">Drop in your slides and LockedIn draws the ideas as a map, writes short explainers and questions, and teaches you a step at a time with your own ChatGPT account. It runs on your laptop and it is free.</p>
+				<p class="lead">Two parts. <b>Your phone gets you started:</b> one question when your lecture ends, at a moment you are free. <b>Your laptop is where you learn:</b> your slides become a map of ideas, and a tutor teaches you a step at a time with your own ChatGPT account. Free.</p>
 				<div class="download" data-download>
 					<a class="btn primary big" data-download-main href="#other">Download LockedIn</a>
 					<p class="small" data-download-note>Free. Mac, Windows and Linux.</p>
@@ -61,12 +62,65 @@
 			</div>
 		</section>
 
-		<!-- ── try it: the app's own pieces, working ───────────────────── -->
-		<section id="try" aria-labelledby="try-h">
+		<!-- ── the two parts ───────────────────────────────────────────── -->
+		<section class="two" id="two" aria-labelledby="two-h">
 			<div class="section-head">
-				<p class="eyebrow">Try it here</p>
-				<h2 id="try-h">The app, in five things you can press</h2>
-				<p class="lead">These are the app's own screens, cut down. The slides in them are an example: in LockedIn they are yours.</p>
+				<p class="eyebrow">How it works</p>
+				<h2 id="two-h">Two parts, one job each</h2>
+				<p class="lead">Most study apps wait for you to open them. Starting is the hard part, so LockedIn splits the work in two.</p>
+			</div>
+			<div class="two-grid">
+				<a class="card part mod-rose" href="#phone">
+					<span class="part-n">1</span>
+					<h3>Getting started <span class="quiet">· on your phone</span></h3>
+					<p>A question arrives when your lecture ends and you are free. A study block tells you its first step. Not a good moment? It moves, and nothing is ever "missed".</p>
+					<span class="link">Tap through it <span aria-hidden="true">↓</span></span>
+				</a>
+				<a class="card part mod-tangerine" href="#laptop">
+					<span class="part-n">2</span>
+					<h3>Learning <span class="quiet">· on your laptop</span></h3>
+					<p>Sit down and learn it properly: a tutor that teaches from your own slides, your map of ideas, pictures that build up, your week and your progress.</p>
+					<span class="link">Try five pieces of it <span aria-hidden="true">↓</span></span>
+				</a>
+			</div>
+			<p class="small quiet">What you answer on your phone is on your laptop the next time you open it.</p>
+		</section>
+
+		<!-- ── part 1: the phone ───────────────────────────────────────── -->
+		<section id="phone" aria-labelledby="phone-h">
+			<div class="section-head">
+				<p class="eyebrow">Part 1 · on your phone</p>
+				<h2 id="phone-h">Getting started</h2>
+				<p class="lead">This is the phone app, working. Tap the notification, then anything on the screen.</p>
+			</div>
+			<article class="demo phone-demo" aria-label="The phone app">
+				<div class="demo-words">
+					<div class="tabs" role="group" aria-label="Which moment">
+						<button data-phone="lecture" aria-pressed="true">After a lecture</button>
+						<button data-phone="block" aria-pressed="false">A study block</button>
+						<button data-phone="practise" aria-pressed="false">A spare minute</button>
+					</div>
+					<h3 data-phone-title></h3>
+					<p data-phone-about></p>
+					<ul class="plain small quiet">
+						<li>No app store: you scan a code on your laptop's screen with your phone's camera.</li>
+						<li>You say where you are, if you want to. LockedIn never tracks your location.</li>
+						<li>Nothing is ever "overdue" or "missed". What you leave waits for your next free gap.</li>
+					</ul>
+					<button class="link small" data-phone-again>Start this one again</button>
+				</div>
+				<div class="demo-stage phone-stage">
+					<div class="phone" aria-live="polite"><div class="phone-notch" aria-hidden="true"></div><div class="phone-screen" data-phone-screen></div></div>
+				</div>
+			</article>
+		</section>
+
+		<!-- ── part 2: the laptop: the app's own pieces, working ───────── -->
+		<section id="laptop" aria-labelledby="try-h">
+			<div class="section-head" id="try">
+				<p class="eyebrow">Part 2 · on your laptop</p>
+				<h2 id="try-h">Learning</h2>
+				<p class="lead">Five pieces of the laptop app, cut down and working. The slides in them are an example: in LockedIn they are yours.</p>
 			</div>
 
 			<article class="demo" id="map" aria-labelledby="map-h">
@@ -165,12 +219,13 @@
 		<section class="steps" aria-labelledby="steps-h">
 			<div class="section-head">
 				<p class="eyebrow">Getting started</p>
-				<h2 id="steps-h">Three things, about five minutes</h2>
+				<h2 id="steps-h">Four things, about five minutes</h2>
 			</div>
-			<ol class="tower">
-				<li class="card mod-tangerine"><b class="step-n">1</b><h3>Sign in with ChatGPT</h3><p>LockedIn teaches with your own ChatGPT account. There is no LockedIn account and nothing to pay us.</p></li>
+			<ol class="tower four">
+				<li class="card mod-tangerine"><b class="step-n">1</b><h3>Sign in with ChatGPT</h3><p>On your laptop. LockedIn teaches with your own ChatGPT account. There is no LockedIn account and nothing to pay us.</p></li>
 				<li class="card mod-lime"><b class="step-n">2</b><h3>Drop in your slides</h3><p>PDFs, notes or a whole module's file. Paste your timetable link and your lectures appear too.</p></li>
-				<li class="card mod-rose"><b class="step-n">3</b><h3>Learn, or practise</h3><p>Learn with the tutor a step at a time, or take a quick round of questions on what you missed.</p></li>
+				<li class="card mod-rose"><b class="step-n">3</b><h3>Pair your phone</h3><p>Scan the code on your laptop's screen with your phone's camera and allow notifications. On an iPhone you also add LockedIn to your Home Screen and type a six-digit code.</p></li>
+				<li class="card mod-sky"><b class="step-n">4</b><h3>Start small</h3><p>Your next lecture ends, one question arrives on your phone. Learn the rest on your laptop when you sit down.</p></li>
 			</ol>
 		</section>
 
@@ -229,7 +284,7 @@
 			<div class="grid-3">
 				<div class="card"><h3>Stays on your laptop</h3><p>Your slides and notes, your answers, your timetable, your week and your progress. There is no LockedIn account and no LockedIn server holding them. One button in Me deletes all of it.</p></div>
 				<div class="card"><h3>Goes to ChatGPT</h3><p>The text of the slides you are studying and your answers, through your own ChatGPT sign-in, so that it can teach you and write your questions. OpenAI's terms for your account apply.</p></div>
-				<div class="card"><h3>Only if you turn it on</h3><p><b>Your phone:</b> study block times and your phone's questions and answers pass through a small relay. <b>Speak:</b> what you say goes to Deepgram to become text. Never your location.</p></div>
+				<div class="card"><h3>To reach your phone</h3><p>Lecture names and times, your phone's questions and answers, and your study block times pass through a small relay, so your phone can be told when to ask. Never your slides, your notes or your location. <b>Speak</b>, if you turn it on, sends what you say to Deepgram to become text.</p></div>
 			</div>
 		</section>
 

@@ -114,8 +114,36 @@ describe("what the page must say and do", () => {
 		assert.equal((html.match(/data-download-link/g) ?? []).length, 2);
 		assert.match(html, /<a class="skip" href="#download">/);
 	});
-	it("five working pieces of the app", () => {
+	it("five working pieces of the laptop app", () => {
 		for (const id of ["map", "question", "picture", "week", "progress"]) assert.match(html, new RegExp(`<article class="demo[^"]*" id="${id}"`));
+	});
+	// Jiven, 28 Nov: "you didnt put the phone features on there too. The whole point is we have a 2 part system between
+	// phone and laptop. Getting started and 'Learning'."
+	it("the two parts are said first, in his words: getting started on the phone, learning on the laptop", () => {
+		assert.match(html, /Getting started <span class="quiet">· on your phone<\/span>/);
+		assert.match(html, /Learning <span class="quiet">· on your laptop<\/span>/);
+		assert.ok(html.indexOf('id="two"') < html.indexOf('id="phone"') && html.indexOf('id="phone"') < html.indexOf('id="laptop"'), "the two parts, then the phone, then the laptop");
+		assert.match(html, /<h2 id="phone-h">Getting started<\/h2>/);
+		assert.match(html, /<h2 id="try-h">Learning<\/h2>/);
+	});
+	it("a phone you can tap, for its three moments", () => {
+		for (const moment of ["lecture", "block", "practise"]) assert.match(html, new RegExp(`data-phone="${moment}"`));
+		assert.match(html, /data-phone-screen/);
+	});
+	it("the phone on the site says what the phone app says, word for word", () => {
+		const site = read("website/site.js");
+		const phone = read("relay/web/app.js");
+		for (const words of ["Keep going here", "Save the rest for later", "Take the first step", "Not now", "Put your phone face down.", "Open on my laptop", "End block", "When suits you better?", "Pick for me: next free gap", "LockedIn will notify you then, and not before.", "You tell us. We never track your location.", "Five questions, any time.", "Nothing is lost: the session waits on your laptop.", "It's waiting on your laptop."]) {
+			assert.ok(site.includes(words), `the site lost: ${words}`);
+			assert.ok(phone.includes(words), `the phone app no longer says: ${words}`);
+		}
+	});
+	it("pairing the phone is one of the steps to get started", () => {
+		assert.match(html, /<h3>Pair your phone<\/h3>/);
+		assert.match(html, /Four things, about five minutes/);
+	});
+	it("it does not promise what the app does not do: answers go from the phone to the laptop, not back", () => {
+		assert.doesNotMatch(html, /the other way round/);
 	});
 	it("how to install on each system, with the step the unsigned app needs", () => {
 		assert.match(html, /Open Anyway/);
@@ -123,7 +151,7 @@ describe("what the page must say and do", () => {
 		assert.match(html, /chmod \+x LockedIn-\*\.AppImage/);
 	});
 	it("what stays on the laptop and what leaves it: ChatGPT, the relay, Deepgram", () => {
-		for (const word of ["Stays on your laptop", "Goes to ChatGPT", "relay", "Deepgram", "Never your location"]) assert.ok(html.includes(word), word);
+		for (const word of ["Stays on your laptop", "Goes to ChatGPT", "relay", "Deepgram", "your location"]) assert.ok(html.includes(word), word);
 	});
 	it("the source and the licence, which AGPL-3.0 requires the site to offer", () => {
 		assert.match(html, /GNU Affero General Public License, version 3/);

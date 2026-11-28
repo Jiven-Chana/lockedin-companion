@@ -185,7 +185,7 @@ Facilitator: `POST /demo/clock { jump: "sunday-evening" }` jumps to the coming S
 
 ## The phone (v0.1 F-112)
 
-On when `COMPANION_RELAY_URL` is set (`501` otherwise). The laptop talks to the relay (`relay/README.md`) over outbound HTTPS only; it uploads the week from `/nudges/schedule` when it changes (and at least every 30 minutes) and pulls the phone's events every minute from the tick.
+On when a relay is known (`501` otherwise): `COMPANION_RELAY_URL` in a checkout, or the built-in address in the downloaded app (v4.0, `RELAY_RULES`; `COMPANION_RELAY_URL=off` turns the phone off). From v4.0 the relay never changes the meaning of an existing route, because installed copies of several versions use it at once (`relay/README.md`). The laptop talks to the relay (`relay/README.md`) over outbound HTTPS only; it uploads the week from `/nudges/schedule` when it changes (and at least every 30 minutes) and pulls the phone's events every minute from the tick.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|

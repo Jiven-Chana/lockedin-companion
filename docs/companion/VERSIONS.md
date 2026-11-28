@@ -586,12 +586,23 @@ Built after Jiven tried Part 1 on 28 Nov and said: "Main concern rn is to just g
 - **A file over 25 MB came back as "Not added: Internal error".** It is now named before it is sent ("… is over 25 MB") and the other files still go.
 - **Confirmed by his run, from the app's own record:** ChatGPT sign-in works in the installed app under the name LockedIn; setup finished with 31 units from his own files, including the weeks sheet for two modules; a Learn session prepared in 5 seconds and showed its first question.
 
+### Part 3, the phone in the downloaded app (plan 7.1): built
+Jiven, 28 Nov: "The whole point is we have a 2 part system between phone and laptop." The downloaded app had no phone: the relay's address was only ever read from a developer's `.env.local`, so Me said "The phone relay isn't set up on this laptop".
+
+- **The relay's address is built into the downloaded app** (`RELAY_RULES.productionUrl`, V-106). A developer's checkout and the tests still use only `COMPANION_RELAY_URL`, so no test reaches the real relay; `COMPANION_RELAY_URL=off` turns the phone off.
+- **The rule for the relay from now on** is written in `relay/README.md` and `API.md`: an existing route never changes its meaning, because installed copies of several versions use it at once.
+- No change to the relay itself, so no deploy.
+
+**Checked** in the packaged app with its own data folder: setup now has its phone step, and "Get questions on your phone" in Me drew the QR code and a six-digit code from the relay. **Not checked:** pairing a real phone with a downloaded copy, and a notification arriving on it (Jiven's to do with rc.4).
+
 ### Part 5, the download website (plan 8.4): built as a draft, not live
 Jiven, 28 Nov: "we need to showcase the features, have it be real interactive and in the theme of the app with nice visualisations and straight forward to get to the download button for whatever device you are on."
 
 - **`website/`**: plain files, no framework. Its colours are written from the app's colour system by `website/scripts/look.ts`, in light and dark; a test fails if they drift.
 - **The download first.** One button for the visitor's own system (Mac, Windows or Linux), in the first screen at every window size, with its version and size and the other three under "Other systems". A Mac cannot say which chip it has, so the page offers Apple Silicon with the Intel download one press away; a Chromium browser that can say is believed. A phone is told LockedIn is for a computer.
-- **Five working pieces of the app**: a concept map whose blocks change with how a question went; a question with the calm wrong answer and the four "how sure" taps; a picture that builds up after a guess; a week whose study blocks move with when you have energy and how many hours; a score against the steady pace, with milestones.
+- **The two parts, first** (added the same evening, on Jiven's word: "The whole point is we have a 2 part system between phone and laptop. Getting started and 'Learning'."): "Getting started · on your phone" and "Learning · on your laptop", then a section for each.
+- **A phone you can tap**, in the phone app's own words: a question after a lecture (answer, keep going or save the rest), a study block (start it, say where you are, or move it), and a round of practice. A test fails if the site's words and the phone app's drift apart.
+- **Five working pieces of the laptop app**: a concept map whose blocks change with how a question went; a question with the calm wrong answer and the four "how sure" taps; a picture that builds up after a guess; a week whose study blocks move with when you have energy and how many hours; a score against the steady pace, with milestones.
 - **Installing on each system**, with the one step an unsigned app needs ("Open Anyway", "Run anyway") and a drawing of it; what stays on the laptop and what leaves; the version and what changed; the source and the licence; who made it.
 - **`website/build.mjs`** writes the latest *published* release into the page, so a visitor's browser asks GitHub nothing. With none published the button says "Coming soon".
 - **`.github/workflows/website.yml`** deploys to GitHub Pages on a change to the site and when a release is published.
@@ -604,6 +615,5 @@ Jiven, 28 Nov: "we need to showcase the features, have it be real interactive an
 - **It is not live.** That needs this work on `main`, and Pages turned on once by Jiven (Settings, Pages, Source "GitHub Actions"). The deploy workflow has never run.
 - **The words are a draft for Jiven to approve** (the plan's open question 9.5). So are the example subject and the two numbers on the first screen.
 - The page loads the app's two typefaces from Google Fonts, which is a request to Google from the visitor's browser. Serving them from the site itself would avoid that.
-- The phone is mentioned under "Only if you turn it on", but the downloaded app does not have the relay's address built in yet (7.1).
 - Safari and Firefox; a screen reader; real photographs of the two system messages (they are drawings).
 
