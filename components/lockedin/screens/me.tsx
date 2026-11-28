@@ -12,6 +12,7 @@ import { useLockedIn } from "../root";
 import { PageHead } from "../shell";
 import { ConnectAi } from "./connect";
 import { PhoneSection } from "../phone-section";
+import { UpdatesSection } from "../update";
 import { VoiceSection } from "../voice-section";
 import { RoutineSettings, StudyBlocksSettings } from "../study-settings";
 
@@ -147,6 +148,9 @@ export function MeScreen() {
 					<Seg label="Motion" value={appearance.motion} options={[["calm", "Calm"], ["full", "Full"], ["off", "Off"]]} onChange={(v) => setAppearance({ motion: v as MotionChoice })} />
 				</div>
 			</section>
+
+			{/* The version and its updates (v4.0): only in the app students download. */}
+			<UpdatesSection />
 
 			<section className="li-card li-stack" aria-labelledby="dl" style={{ gap: 12 }}>
 				<h2 id="dl" className="li-h2">What LockedIn uses</h2>

@@ -22,7 +22,7 @@ import {
 	type SlotChoices,
 	type ThinkingLevel,
 } from "@/src/core";
-import { ApiError, lockedIn, type AiFullStatus } from "../api";
+import { ApiError, lockedIn, shellChatGPT, type AiFullStatus } from "../api";
 import { Icon } from "../icons";
 
 const SLOTS = ["strong", "cheap", "vision"] as const;
@@ -92,15 +92,17 @@ export function ConnectAi({ onReadyChange, onStatus, variant = "onboarding" }: {
 	}
 
 	function signInWithChatGPT() {
-		// Reserve the tab inside the click, or the browser blocks it as a pop-up.
-		const tab = window.open("about:blank", "_blank");
+		// In the desktop app the shell opens the browser itself (v4.0): no tab is reserved and no address comes back.
+		// In a browser, reserve the tab inside the click, or it is blocked as a pop-up.
+		const tab = shellChatGPT() ? null : window.open("about:blank", "_blank");
 		void run("chatgpt", async () => {
 			const r = await lockedIn.ai.chatgpt("login");
-			if (!r.browserAction) {
+			if (r.shell) {
+				if (r.error) throw new ApiError(400, "login", r.error);
+			} else if (!r.browserAction) {
 				tab?.close();
 				throw new ApiError(400, "login", r.error ?? "ChatGPT sign-in couldn't start. Try again.");
-			}
-			if (tab) tab.location.href = r.browserAction;
+			} else if (tab) tab.location.href = r.browserAction;
 			else window.location.href = r.browserAction;
 			const started = Date.now();
 			await new Promise<void>((resolve) => {

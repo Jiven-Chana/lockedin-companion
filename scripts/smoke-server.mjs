@@ -175,17 +175,20 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 
 	let failed = null;
 	try {
-		// 1) Boot: poll GET / until 200 (or timeout / early exit).
+		// 1) Boot: poll the app's first page until 200 (or timeout / early exit).
+		// LockedIn (v4.0): "/" answers 307 to "/app", so the check asks for
+		// "/app" itself. The engine's check asked for "/" and never passed.
+		const first = `${url}/app`;
 		let boot = 0;
 		const deadline = Date.now() + BOOT_TIMEOUT_MS;
 		while (Date.now() < deadline) {
-			if (exited) throw new Error(`server exited before answering on ${url}`);
-			boot = await get(url);
+			if (exited) throw new Error(`server exited before answering on ${first}`);
+			boot = await get(first);
 			if (boot === 200) break;
 			await new Promise((r) => setTimeout(r, POLL_MS));
 		}
-		if (boot !== 200) throw new Error(`server never answered 200 on ${url} (last status: ${boot})`);
-		console.log(`[smoke-server] boot ok: GET / → 200 (${url})`);
+		if (boot !== 200) throw new Error(`server never answered 200 on ${first} (last status: ${boot})`);
+		console.log(`[smoke-server] boot ok: GET /app → 200 (${first})`);
 
 		// 2) API surface: every probe must be 200.
 		for (const route of PROBES) {

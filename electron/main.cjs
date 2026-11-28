@@ -43,7 +43,8 @@ const path = require("node:path");
 // renderer owns the number; this is the IPC widen target).
 const SIDEBAR_AUTOCLOSE = 928;
 
-const PRODUCT_NAME = "LearnHarness";
+// LockedIn (v4.0): the app's own name, so its data folder is "LockedIn" and never the upstream app's "LearnHarness".
+const PRODUCT_NAME = "LockedIn";
 
 // APP NAME → userData (owner, 2026-10-10): the Application Support dir is
 // exactly "LearnHarness" in dev AND packaged. Packaged Electron would
@@ -542,9 +543,14 @@ function setupAutoUpdater() {
 		return;
 	}
 	try {
-		autoUpdater = require("electron-updater").autoUpdater;
+		// LockedIn (v4.0, V-111): macOS uses LockedIn's own updater. The engine's
+		// (Squirrel.Mac) installs only into an app signed with a Developer ID,
+		// which LockedIn does not have. Windows and Linux keep electron-updater.
+		autoUpdater = process.platform === "darwin"
+			? require("./mac-updater.cjs").createMacUpdater({ app, updatesDir: path.join(app.getPath("userData"), "updates") })
+			: require("electron-updater").autoUpdater;
 	} catch (err) {
-		log(`auto-update: electron-updater unavailable (${err?.message ?? err}) — updates disabled`);
+		log(`auto-update: updater unavailable (${err?.message ?? err}) — updates disabled`);
 		reportUpdateStatus("disabled");
 		return;
 	}
@@ -574,6 +580,10 @@ function setupAutoUpdater() {
 		log(`updater error: ${err?.message ?? err}`);
 		reportUpdateStatus("error");
 	});
+	// LockedIn (v4.0): a newer version is out, but this copy sits where it
+	// cannot be replaced (run from the disk image, or never moved out of
+	// Downloads). The screen offers the download page instead.
+	autoUpdater.on("update-blocked", (info) => reportUpdateStatus("blocked", info?.version));
 }
 
 /** One result surface for manual checks. Preload buffers the navigation

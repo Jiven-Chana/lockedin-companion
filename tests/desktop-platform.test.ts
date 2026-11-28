@@ -270,27 +270,25 @@ describe("desktop packaging policy", () => {
 		await validateConfiguration(config, { isEnabled: false });
 	});
 
-	it("ships Mac arm64, Windows NSIS x64, and both Linux x64 channels", () => {
-		assert.deepEqual(config.mac.target, [
-			{ target: "dmg", arch: ["arm64"] }, { target: "zip", arch: ["arm64"] },
-		]);
+	// LockedIn (v4.0): four downloads. macOS is a DMG and a ZIP for whichever architecture the command line
+	// names (each is built on its own machine), and Linux is the AppImage alone. See tests/companion-desktop.test.ts.
+	it("ships Mac (DMG and ZIP), Windows NSIS x64, and the Linux x64 AppImage", () => {
+		assert.deepEqual(config.mac.target, ["dmg", "zip"]);
 		assert.deepEqual(config.win.target, [{ target: "nsis", arch: ["x64"] }]);
 		assert.equal(config.win.signExecutable, false);
 		assert.equal(config.win.verifyUpdateCodeSignature, false);
-		assert.deepEqual(config.linux.target, [
-			{ target: "AppImage", arch: ["x64"] }, { target: "deb", arch: ["x64"] },
-		]);
+		assert.deepEqual(config.linux.target, [{ target: "AppImage", arch: ["x64"] }]);
 		assert.equal(config.linux.syncDesktopName, true);
 		assert.equal(config.publish[0].releaseType, "draft");
 	});
 
-	it("deb has public maintainer metadata and a matching desktop identity", () => {
+	it("the package has public maintainer metadata and LockedIn's desktop identity", () => {
 		const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 		assert.equal(pkg.author.name, "Amos Blomqvist");
 		assert.equal(pkg.author.email, "255718537+amosblomqvist@users.noreply.github.com");
 		// LockedIn: no homepage, so no repository URL reaches model providers (see NOTICE).
 		assert.equal(pkg.homepage, undefined);
-		assert.equal(pkg.desktopName, "learnharness.desktop");
+		assert.equal(pkg.desktopName, "lockedin.desktop");
 	});
 });
 

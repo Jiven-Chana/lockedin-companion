@@ -27,7 +27,8 @@ import { writeSettings } from "../../store/settings.ts";
 import { deleteKey, keyStatuses, saveKey } from "../keys.ts";
 import { clampModelsLevels, modelCatalog, refreshConnectionCatalog, validateModelsSettings } from "../model-catalog.ts";
 import { parseModelsSettingsBody } from "../settings-body.ts";
-import { subscriptionRequestOrigin } from "../desktop-access.ts";
+import { browserOnlyMode, subscriptionRequestOrigin } from "../desktop-access.ts";
+import { chatGPTRequest, type ChatGPTStatus } from "../../agent/chatgpt-bridge.ts";
 import { webSubscriptionOwner, webSubscriptionStatus } from "../web-subscriptions.ts";
 import { KEY_PROVIDERS, PROVIDER_KEY_ID, type CatalogModel, type KeyProvider, type SlotChoices } from "../../core/companion/models.ts";
 import { MODEL_SLOTS } from "../../core/settings.ts";
@@ -148,25 +149,39 @@ export function createLearnHarnessPort(opts: LearnHarnessPortOptions = {}): LhPo
  */
 export function createAiPort(): AiPort {
 	const NOT_AVAILABLE = { connected: false, pending: false, allowBackgroundUse: false, email: null, error: null, available: false };
+	/** The engine's ChatGPT status as LockedIn's screens read it: the active account, and whether its plan can be used. */
+	const fromChatGPT = (chatgpt: ChatGPTStatus) => {
+		const account = chatgpt.accounts.find((a) => a.id === chatgpt.activeId) ?? null;
+		return {
+			available: chatgpt.available,
+			pending: chatgpt.pending,
+			allowBackgroundUse: chatgpt.allowBackgroundUse,
+			connected: !!(chatgpt.available && account?.connected && account.planEnabled !== false),
+			email: account?.email ?? null,
+			error: chatgpt.error ?? null,
+		};
+	};
 	return {
 		async chatgptStatus() {
+			// In the desktop app the shell owns ChatGPT sign-in (v4.0): the server asks it over the private line the
+			// engine already has. LockedIn used to report "not available" here, so the packaged app could not sign in at all.
+			if (!browserOnlyMode()) {
+				try {
+					return fromChatGPT((await chatGPTRequest<{ status: ChatGPTStatus }>("status")).status);
+				} catch {
+					return NOT_AVAILABLE;
+				}
+			}
 			try {
-				const { chatgpt } = await webSubscriptionStatus();
-				const account = chatgpt.accounts.find((a) => a.id === chatgpt.activeId) ?? null;
-				return {
-					available: chatgpt.available,
-					pending: chatgpt.pending,
-					allowBackgroundUse: chatgpt.allowBackgroundUse,
-					connected: !!(chatgpt.available && account?.connected && account.planEnabled !== false),
-					email: account?.email ?? null,
-					error: chatgpt.error ?? null,
-				};
+				return fromChatGPT((await webSubscriptionStatus()).chatgpt);
 			} catch {
-				// Desktop-owned mode (Electron) runs ChatGPT in the main process: F-117.
 				return NOT_AVAILABLE;
 			}
 		},
 		async chatgptControl(op, fields, req) {
+			// The desktop shell signs in, cancels and signs out itself; the screen asks it through `window.lh.chatgpt`
+			// before it calls here, so there is nothing left for the server to do but its own bookkeeping.
+			if (!browserOnlyMode()) return {};
 			const origin = subscriptionRequestOrigin(req);
 			if (!origin) return { error: "Open sign-in from LockedIn on this computer." };
 			const result = (await webSubscriptionOwner().control("chatgpt", { op, ...fields }, origin)) as { value?: { error?: string | null }; browserAction?: string };

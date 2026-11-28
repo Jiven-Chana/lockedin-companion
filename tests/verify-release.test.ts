@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
 import {
-	checkVersion, expectedAssets, feedExpectations, isPlainAssetName, normalizeReleasePages,
+	MAC_ARCHES, checkVersion, expectedAssets, feedExpectations, isPlainAssetName, normalizeReleasePages,
 	parseReleases, selectDraft, verifyAssets, verifyConfigAssumptions, verifyMetadataFiles,
 	type ReleaseAsset, type ReleaseRecord,
 } from "../scripts/verify-release.ts";
@@ -45,10 +45,14 @@ function healthyRelease(version: string, tagForm: "v" | "bare" = "v"): ReleaseRe
 	};
 }
 
-/** The three update feeds exactly as app-builder-lib writes them. */
+/** The update feeds: the Windows and Linux ones exactly as app-builder-lib writes them, and LockedIn's own two for macOS. */
 function healthyFeeds(version: string, release: ReleaseRecord): Record<string, string> {
 	const byName = new Map(release.assets.map((entry) => [entry.name, entry]));
 	const feeds: Record<string, string> = {};
+	const e = expectedAssets(version);
+	for (const arch of MAC_ARCHES) {
+		feeds[e.mac[arch].feed] = `${JSON.stringify({ version, file: e.mac[arch].zip, sha256: "ab".repeat(32), size: byName.get(e.mac[arch].zip)!.size }, null, "\t")}\n`;
+	}
 	for (const expectation of feedExpectations(expectedAssets(version))) {
 		const files = expectation.urls.map((url) => {
 			const found = byName.get(url);
@@ -66,15 +70,15 @@ function healthyFeeds(version: string, release: ReleaseRecord): Record<string, s
 describe("release gate — expected asset inventory", () => {
 	it("is exactly the 11 verified builder outputs for the version", () => {
 		assert.deepEqual(expectedAssets(VERSION).files, [
-			"LearnHarness-0.2.0-arm64.dmg",
-			"LearnHarness-0.2.0-arm64-mac.zip",
-			"LearnHarness-0.2.0-x64-setup.exe",
-			"LearnHarness-0.2.0-x86_64.AppImage",
-			"LearnHarness-0.2.0-amd64.deb",
-			"LearnHarness-0.2.0-arm64.dmg.blockmap",
-			"LearnHarness-0.2.0-arm64-mac.zip.blockmap",
-			"LearnHarness-0.2.0-x64-setup.exe.blockmap",
-			"latest-mac.yml",
+			"LockedIn-0.2.0-mac-arm64.dmg",
+			"LockedIn-0.2.0-mac-arm64.zip",
+			"LockedIn-0.2.0-mac-x64.dmg",
+			"LockedIn-0.2.0-mac-x64.zip",
+			"LockedIn-0.2.0-x64-setup.exe",
+			"LockedIn-0.2.0-x86_64.AppImage",
+			"LockedIn-0.2.0-x64-setup.exe.blockmap",
+			"latest-mac-arm64.json",
+			"latest-mac-x64.json",
 			"latest.yml",
 			"latest-linux.yml",
 		]);
@@ -161,11 +165,12 @@ describe("release gate — packaging-config drift guard", () => {
 		["linux artifactName", (config) => { (config.linux as Record<string, unknown>).artifactName = "${name}-${version}-${arch}.${ext}"; }],
 		["win artifactName", (config) => { (config.win as Record<string, unknown>).artifactName = "${productName}-${version}-setup.${ext}"; }],
 		["mac artifactName", (config) => { (config.mac as Record<string, unknown>).artifactName = "${productName}-${version}.${ext}"; }],
+		["mac artifactName removed", (config) => { delete (config.mac as Record<string, unknown>).artifactName; }],
 		["top-level artifactName", (config) => { config.artifactName = "${name}-${version}.${ext}"; }],
-		["productName", (config) => { config.productName = "learnharness"; }],
+		["productName", (config) => { config.productName = "LearnHarness"; }],
 		["mac targets", (config) => { (config.mac as Record<string, unknown>).target = [{ target: "dmg", arch: ["arm64"] }]; }],
 		["win target", (config) => { (config.win as Record<string, unknown>).target = [{ target: "appx", arch: ["x64"] }]; }],
-		["linux targets", (config) => { (config.linux as Record<string, unknown>).target = [{ target: "AppImage", arch: ["x64"] }]; }],
+		["linux targets", (config) => { (config.linux as Record<string, unknown>).target = [{ target: "AppImage", arch: ["x64"] }, { target: "deb", arch: ["x64"] }]; }],
 		["publish provider", (config) => { config.publish = [{ provider: "github", releaseType: "prerelease" }]; }],
 		["package name", () => { /* pkg checked below */ }],
 	];
@@ -185,11 +190,12 @@ describe("release gate — asset inventory", () => {
 	it("passes a complete draft and names every deviation", () => {
 		assert.ok(verifyAssets(healthyRelease(VERSION), expectedAssets(VERSION)).ok);
 		const release = healthyRelease(VERSION);
-		release.assets = release.assets.filter((entry) => entry.name !== "LearnHarness-0.2.0-x64-setup.exe.blockmap");
-		release.assets.push(asset(9999, "LearnHarness-0.2.0-x64.AppImage"));
-		release.assets.push(asset(9998, "LearnHarness-0.1.0-x64-setup.exe"));
-		release.assets.push(asset(9997, "LearnHarness-0.2.0-arm64.dmg", { size: 0 }));
-		release.assets.push(asset(9996, "LearnHarness-0.2.0-arm64.dmg", { state: "starter" }));
+		release.assets = release.assets.filter((entry) => entry.name !== "LockedIn-0.2.0-x64-setup.exe.blockmap");
+		release.assets.push(asset(9999, "LockedIn-0.2.0-x64.AppImage"));
+		release.assets.push(asset(9998, "LockedIn-0.1.0-x64-setup.exe"));
+		release.assets.push(asset(9997, "LockedIn-0.2.0-mac-arm64.dmg", { size: 0 }));
+		release.assets.push(asset(9996, "LockedIn-0.2.0-mac-arm64.dmg", { state: "starter" }));
+		release.assets.push(asset(9995, "LearnHarness-0.2.0-arm64.dmg"));
 		const verdict = verifyAssets(release, expectedAssets(VERSION));
 		assert.ok(!verdict.ok);
 		const joined = verdict.errors.join("\n");
@@ -199,6 +205,7 @@ describe("release gate — asset inventory", () => {
 		assert.match(joined, /duplicate asset name/);
 		assert.match(joined, /zero-size/);
 		assert.match(joined, /state is "starter"/);
+		assert.match(joined, /LearnHarness-0\.2\.0-arm64\.dmg: unexpected/, "an asset under the engine's name is not LockedIn's");
 	});
 });
 
@@ -219,29 +226,6 @@ describe("release gate — update feeds", () => {
 		assert.ok(verdict.ok, JSON.stringify(verdict, null, 2));
 	});
 
-	it("accepts either AppImage/deb order in latest-linux.yml (builder order is not deterministic)", () => {
-		const release = healthyRelease(VERSION);
-		const e = expectedAssets(VERSION);
-		const feeds = healthyFeeds(VERSION, release);
-		// Same content, deb entry first (writeUpdateInfoFiles keeps whichever
-		// target finished first; the gate must accept both).
-		feeds["latest-linux.yml"] = [
-			`version: ${VERSION}`,
-			"files:",
-			`  - url: ${e.linux.deb}`,
-			`    sha512: ${sha512(e.linux.deb)}`,
-			"    size: 5000",
-			`  - url: ${e.linux.appImage}`,
-			`    sha512: ${sha512(e.linux.appImage)}`,
-			"    size: 5000",
-			`path: ${e.linux.deb}`,
-			`sha512: ${sha512(e.linux.deb)}`,
-			"releaseDate: '2026-10-13T09:37:13.265Z'",
-		].join("\n") + "\n";
-		const verdict = verifyMetadataFiles(feeds, release, expectedAssets(VERSION));
-		assert.ok(verdict.ok, JSON.stringify(verdict, null, 2));
-	});
-
 	type Mutation = (feeds: Record<string, string>, release: ReleaseRecord) => void;
 	const mutations: Array<[string, Mutation, RegExp]> = [
 		["wrong version in latest.yml", (feeds) => { feeds["latest.yml"] = feeds["latest.yml"]!.replace(`version: ${VERSION}`, "version: 0.3.0"); }, /latest\.yml: version is "0\.3\.0"/],
@@ -256,36 +240,30 @@ describe("release gate — update feeds", () => {
 		}, /is not a bare asset name/],
 		["reference to an asset the release does not hold", (feeds) => {
 			const e = expectedAssets(VERSION);
-			feeds["latest.yml"] = feeds["latest.yml"]!.replace(`url: ${e.win.exe}`, "url: LearnHarness-0.1.0-x64-setup.exe");
-		}, /references "LearnHarness-0\.1\.0-x64-setup\.exe" which is not an asset/],
+			feeds["latest.yml"] = feeds["latest.yml"]!.replace(`url: ${e.win.exe}`, "url: LockedIn-0.1.0-x64-setup.exe");
+		}, /references "LockedIn-0\.1\.0-x64-setup\.exe" which is not an asset/],
 		["size disagreeing with the uploaded asset", (feeds) => {
 			const e = expectedAssets(VERSION);
 			feeds["latest.yml"] = feeds["latest.yml"]!.replace("size: 5000", "size: 4999");
 			void e;
 		}, /size 4999 ≠ release asset size 5000/],
-		["mac ZIP not first (legacy path/sha512 would mislead the updater)", (feeds) => {
+		// LockedIn's own Mac manifests (latest-mac-<arch>.json): the app's updater refuses a wrong one, so the gate does first.
+		["a Mac manifest for another version", (feeds) => { feeds["latest-mac-arm64.json"] = feeds["latest-mac-arm64.json"]!.replace(`"version": "${VERSION}"`, '"version": "0.3.0"'); }, /latest-mac-arm64\.json: version is "0\.3\.0"/],
+		["a Mac manifest naming the other architecture's ZIP", (feeds) => {
 			const e = expectedAssets(VERSION);
-			feeds["latest-mac.yml"] = feeds["latest-mac.yml"]!.replace(
-				`files:\n  - url: ${e.mac.zip}\n    sha512: ${sha512(e.mac.zip)}\n    size: 5000\n  - url: ${e.mac.dmg}\n    sha512: ${sha512(e.mac.dmg)}\n    size: 5000\n`,
-				`files:\n  - url: ${e.mac.dmg}\n    sha512: ${sha512(e.mac.dmg)}\n    size: 5000\n  - url: ${e.mac.zip}\n    sha512: ${sha512(e.mac.zip)}\n    size: 5000\n`,
-			).replace(`path: ${e.mac.zip}\nsha512: ${sha512(e.mac.zip)}\n`, `path: ${e.mac.dmg}\nsha512: ${sha512(e.mac.dmg)}\n`);
-		}, /files\[0\] must be/],
-		["mac legacy path pointing away from files[0]", (feeds) => {
+			feeds["latest-mac-x64.json"] = feeds["latest-mac-x64.json"]!.replace(e.mac.x64.zip, e.mac.arm64.zip);
+		}, /latest-mac-x64\.json: file is "LockedIn-0\.2\.0-mac-arm64\.zip" but must be "LockedIn-0\.2\.0-mac-x64\.zip"/],
+		["a Mac manifest pointing outside the release", (feeds) => {
 			const e = expectedAssets(VERSION);
-			feeds["latest-mac.yml"] = feeds["latest-mac.yml"]!.replace(`path: ${e.mac.zip}`, `path: ${e.mac.dmg}`);
-		}, /top-level path is/],
-		["mac legacy sha512 not matching files[0]", (feeds) => {
-			feeds["latest-mac.yml"] = feeds["latest-mac.yml"]!.replace(`sha512: ${sha512("LearnHarness-0.2.0-arm64-mac.zip")}\nreleaseDate`, `sha512: ${sha512("tampered")}\nreleaseDate`);
-		}, /top-level sha512 does not match/],
-		["missing deb entry in latest-linux.yml", (feeds) => {
-			const e = expectedAssets(VERSION);
-			feeds["latest-linux.yml"] = feeds["latest-linux.yml"]!.replace(
-				`  - url: ${e.linux.deb}\n    sha512: ${sha512(e.linux.deb)}\n    size: 5000\n`, "",
-			).replace(`path: ${e.linux.appImage}`, `path: ${e.linux.appImage}`);
-		}, /must reference exactly/],
+			feeds["latest-mac-arm64.json"] = feeds["latest-mac-arm64.json"]!.replace(e.mac.arm64.zip, "https://evil.example/app.zip");
+		}, /latest-mac-arm64\.json: file is not a bare asset name/],
+		["a Mac manifest whose size is not the uploaded ZIP's", (feeds) => { feeds["latest-mac-arm64.json"] = feeds["latest-mac-arm64.json"]!.replace('"size": 5000', '"size": 4999'); }, /latest-mac-arm64\.json: "LockedIn-0\.2\.0-mac-arm64\.zip" size 4999 ≠ release asset size 5000/],
+		["a Mac manifest with no real checksum", (feeds) => { feeds["latest-mac-x64.json"] = feeds["latest-mac-x64.json"]!.replace("ab".repeat(32), "deadbeef"); }, /latest-mac-x64\.json: sha256 is not a hex SHA-256 digest/],
+		["a Mac manifest that is not JSON", (feeds) => { feeds["latest-mac-arm64.json"] = "version: 0.2.0\n"; }, /latest-mac-arm64\.json: does not parse as JSON/],
+		["one Mac manifest missing: Intel Macs would never update", (feeds) => { delete feeds["latest-mac-x64.json"]; }, /latest-mac-x64\.json: not downloaded/],
 		["extra entry in latest.yml", (feeds) => {
 			const e = expectedAssets(VERSION);
-			feeds["latest.yml"] = feeds["latest.yml"]!.replace("path:", `  - url: ${e.mac.zip}\n    sha512: ${sha512(e.mac.zip)}\n    size: 5000\npath:`);
+			feeds["latest.yml"] = feeds["latest.yml"]!.replace("path:", `  - url: ${e.mac.arm64.zip}\n    sha512: ${sha512(e.mac.arm64.zip)}\n    size: 5000\npath:`);
 		}, /must reference exactly/],
 		["garbage sha512", (feeds) => {
 			const e = expectedAssets(VERSION);
@@ -367,12 +345,12 @@ describe("release gate — CLI (offline, repo config)", () => {
 		const { root } = workspace();
 		try {
 			const release = healthyRelease(VERSION);
-			release.assets = release.assets.filter((entry) => entry.name !== `LearnHarness-${VERSION}-arm64.dmg.blockmap`);
-			release.assets.push(asset(9999, "LearnHarness-0.1.0-x64-setup.exe"));
+			release.assets = release.assets.filter((entry) => entry.name !== `LockedIn-${VERSION}-x64-setup.exe.blockmap`);
+			release.assets.push(asset(9999, "LockedIn-0.1.0-x64-setup.exe"));
 			fs.writeFileSync(path.join(root, "releases.json"), JSON.stringify([release]));
 			const result = run(["verify", path.join(root, "releases.json"), path.join(root, "metadata"), "--tag", TAG]);
 			assert.equal(result.status, 1);
-			assert.match(result.stderr, /arm64\.dmg\.blockmap: missing from the release/);
+			assert.match(result.stderr, /x64-setup\.exe\.blockmap: missing from the release/);
 			assert.match(result.stderr, /0\.1\.0-x64-setup\.exe: unexpected asset/);
 			assert.match(result.stderr, /do not publish/);
 		} finally {

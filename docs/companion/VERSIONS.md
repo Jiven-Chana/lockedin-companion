@@ -550,3 +550,34 @@ The plan is [`v4.0-plan.md`](v4.0-plan.md); the decisions are [`DECISIONS.md`](D
 - **Learn actually starting from this screen.** No AI was connected in the check (it would spend Jiven's ChatGPT usage), so the request was seen leaving with the right unit and the app answered "Learn needs your AI connected". A real install is signed in at step 1.
 - The suggestion reading "it is this week's" on screen (covered by a test, not seen in the browser); Safari and Firefox; a screen reader.
 
+### Part 2, the desktop app: sign-in, the window, the icon, and one-click updates (plan 6.2 to 6.4, 8.1 to 8.3)
+
+Built after Jiven tried Part 1 on 28 Nov and said: "Main concern rn is to just get the desktop app working and have updates work with one click then we can iterate on the rest later."
+
+- **ChatGPT sign-in works in the app.** In the desktop app the shell signs in, not the server. LockedIn's server now asks the shell for the status, and the sign-in screen asks the shell to sign in, cancel and sign out. Before, setup's first step said "ChatGPT sign-in isn't available in this build yet" with the button and Next both off.
+- **It is LockedIn**: its name, its id (`com.lockedin.companion`, V-110), its data folder (`~/Library/Application Support/LockedIn`, not the engine's), and its icon, the three blocks of the logo, on every system.
+- **The window**: LockedIn's bars are what it is dragged by, and on a Mac they leave room for the three window buttons, which used to sit on the logo.
+- **A disk image you drag to Applications**, for Apple Silicon and Intel, ad-hoc signed.
+- **One-click updates on a Mac** (V-111): LockedIn's own updater. Today shows "Version x is ready" with "Restart to update"; Me has an Updates part with the version, what the updater is doing and "Check now". Windows and Linux keep the engine's updater.
+- **A release workflow** (`.github/workflows/release.yml`) that builds the four installers into a draft release, and a runbook, `docs/desktop-release.md`.
+
+### How Part 2 was checked
+- 163 new tests: sign-in through the shell (14), the app's identity, icon, window and workflow (25), the Mac updater's rules with a made-up release (49), the update wording (26), and the release check for LockedIn's eleven files (48, rewritten from the engine's). The full suite passes.
+- **A real packaged app on Jiven's Mac (Apple Silicon)**, started with its own data folder:
+  - setup's first step shows "Sign in with ChatGPT" with the button on; pressing it put the shell into "pending" and the screen said "Finish signing in on the ChatGPT page, then come back here"; Cancel returned it. **Signing in to the end was not done: it needs Jiven's account.**
+  - the app's own measurements: the bar is a drag region, the logo starts 92 px in, nothing is under the window buttons, and the tabs are still pressable, on Today and on a session screen.
+  - the engine's server check, which failed in the rehearsal, passes.
+- **A real update.** Version 4.0.0-rc.1 was installed in a folder and pointed at a feed on the same Mac holding 4.0.0-rc.2. It found the update, downloaded 193 MB, checked it, and showed "Version 4.0.0-rc.2 is ready. Restart to update" on Today and in Me. One press: within five seconds the app in that folder was 4.0.0-rc.2, its signature verified, the old process was gone and the new one was running. With no release published (today's real state) the updater says nothing and logs no error.
+
+### Not checked for Part 2
+- **Signing in with ChatGPT to the end, and a Learn session in the packaged app.**
+- **Intel Mac, Windows and Linux**: nothing has been built or run on them. The release workflow has never run; `macos-15-intel` is the runner label assumed for Intel.
+- The window's room for the system buttons on Windows and Linux (written as the engine's own pages do it; not seen).
+- An update from a real published release, and an update on quit without pressing the button (the updater's tests cover the second).
+- A copy run from the disk image or from Downloads saying it cannot update itself (tests only).
+- "Open Anyway" on a downloaded copy; the microphone prompt.
+
+### Not built yet in Part 2 and after
+- The switch to turn automatic checks off (they are on; the engine's setting exists and is honoured).
+- The phone relay's address built in (7.1), dictation without a key (7.2), the download website (8.4).
+

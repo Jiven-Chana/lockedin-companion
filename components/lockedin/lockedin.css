@@ -77,6 +77,15 @@ body { min-height: 100vh; }
 	display: flex; align-items: flex-end; gap: 6px; padding: 14px 32px 0;
 	background: var(--li-bar); color: var(--li-bar-ink);
 }
+/* Inside the desktop app (v4.0) there is no system title bar: the app's bars are what the window is dragged by, and
+   everything on them that can be pressed is not. On a Mac the three window buttons sit at the left (92 px of room, as
+   the engine's own pages leave, divided by the zoom because the buttons do not zoom); on Windows and Linux the system
+   draws its buttons at the right and says how much room they take. Setup has no bar, so a strip above it drags. */
+.li-root[data-desktop] :is(.li-rail, .li-focus-top) { -webkit-app-region: drag; }
+.li-root[data-desktop] :is(.li-rail, .li-focus-top) :is(a, button, input, textarea, select, summary, [role="tab"], [contenteditable]) { -webkit-app-region: no-drag; }
+.li-root[data-desktop="darwin"] :is(.li-rail, .li-focus-top) { padding-left: calc(92px / var(--li-zoom, 1)); }
+.li-root[data-desktop]:not([data-desktop="darwin"]) :is(.li-rail, .li-focus-top) { padding-right: calc(16px + max(0px, 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw))); }
+.li-root[data-desktop] .li-setup::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 40px; -webkit-app-region: drag; }
 .li-brand { display: flex; align-items: center; gap: 10px; padding: 0 22px 14px 0; font-family: var(--li-font-display); font-weight: 800; font-size: 26px; letter-spacing: -0.02em; }
 .li-nav { display: inline-flex; align-items: center; gap: 10px; padding: 12px 20px 16px; border-radius: 16px 16px 0 0; color: var(--li-bar-ink); font-weight: 700; font-size: 1.02em; border: none; background: none; }
 .li-nav:hover { background: var(--li-bar-soft); }

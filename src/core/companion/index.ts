@@ -26,6 +26,7 @@ export * from "./models.ts";
 export * from "./module-detect.ts";
 export * from "./prose.ts";
 export * from "./units.ts";
+export * from "./updates.ts";
 export * from "./study-pack.ts";
 export * from "./plan-week.ts";
 export * from "./checkin.ts";

@@ -953,6 +953,31 @@ export const WEEK_RULES = {
 } as const;
 
 /**
+ * Updates in the app students download (v4.0, V-111): the words, and where
+ * a copy that cannot update itself sends the student. The address becomes
+ * the download website's when that exists (plan 8.4).
+ */
+export const UPDATE_COPY = {
+	title: "Updates",
+	version: (v: string) => `Version ${v || "unknown"}`,
+	ready: (v: string | null) => `${v ? `Version ${v}` : "A new version"} is ready.`,
+	restart: "Restart to update",
+	readyHint: "It also goes in the next time you quit LockedIn.",
+	blocked: (v: string | null) => `${v ? `Version ${v}` : "A new version"} is out, but this copy of LockedIn can't update itself from where it is. Drag LockedIn into your Applications folder and open it from there, or download it again.`,
+	download: "Open the download page",
+	check: "Check now",
+	checking: "Checking for updates…",
+	downloading: (v: string | null) => (v ? `Downloading version ${v}…` : "Downloading an update…"),
+	upToDate: "You have the latest version.",
+	error: "Couldn't check for updates. Try again later.",
+	auto: "LockedIn checks when it starts and once a day.",
+} as const;
+
+export const UPDATE_RULES = {
+	downloadPage: "https://github.com/Jiven-Chana/lockedin-companion/releases/latest",
+} as const;
+
+/**
  * A lecture's slides, one page at a time (v4.0, V-107): the words on the
  * viewer. `realPage` is whether the unit kept its PDF: "page" for a real
  * page, "slide" for slide text.

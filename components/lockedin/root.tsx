@@ -109,6 +109,19 @@ export function LockedInRoot({ initial, initialModules = [], demo, children }: {
 		"--li-m-drift": `${MOTION.driftSeconds}s`,
 	} as React.CSSProperties;
 
+	// Inside the desktop app (v4.0) the window has no title bar of its own: LockedIn's bars are what it is dragged by,
+	// and they leave room for the window's buttons (left on a Mac, right on Windows and Linux). The buttons keep their
+	// size when the page is zoomed, so the room is divided by the zoom.
+	const [desktop, setDesktop] = useState<{ platform: string; zoom: number } | null>(null);
+	useEffect(() => {
+		const shell = window.lh;
+		if (!shell?.platform) return;
+		setDesktop({ platform: shell.platform, zoom: 1 });
+		const zoomed = (factor: number) => { if (Number.isFinite(factor) && factor > 0) setDesktop({ platform: shell.platform!, zoom: factor }); };
+		void shell.getZoom?.().then(zoomed).catch(() => undefined);
+		return shell.onZoom?.(zoomed);
+	}, []);
+
 	const scheme: "light" | "dark" =
 		appearance.theme === "dark" || appearance.theme === "contrast" ? "dark" : appearance.theme === "light" ? "light" : systemDark ? "dark" : "light";
 	const css = themeCss(".li-root", appearance);
@@ -125,7 +138,8 @@ export function LockedInRoot({ initial, initialModules = [], demo, children }: {
 				data-motion={appearance.motion}
 				data-place={pathname.startsWith("/app/session") ? "session" : "app"}
 				data-xfade={xfade ? "" : undefined}
-				style={motionVars}
+				data-desktop={desktop?.platform}
+				style={desktop ? { ...motionVars, "--li-zoom": String(desktop.zoom) } as React.CSSProperties : motionVars}
 			>
 				{children}
 			</div>

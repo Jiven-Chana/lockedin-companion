@@ -1,21 +1,21 @@
-// Regenerate the Windows/Linux icon set from the flat design source
-// (build/icon-flat.svg — the owner's Affinity export, rounded squircle
-// with baked transparency, owner ruling 2026-10-13).
+// Regenerate every app icon from the one flat drawing, build/icon-flat.svg:
+// LockedIn's three blocks on the ink of its bar (v4.0).
 //
-//   build/icon.ico  — Windows (.ico with 16/24/32/48/64/128/256 PNG entries)
-//   build/icon.png  — Linux (512×512; AppImage/deb/desktop entry)
+//   build/icon.ico   Windows (.ico with 16/24/32/48/64/128/256 PNG entries)
+//   build/icon.png   Linux (512×512; AppImage and the desktop entry)
+//   build/icon.icns  macOS (16 to 1024, packed by iconutil, so this step
+//                    runs on a Mac only; elsewhere it is skipped and said so)
 //
-// macOS does NOT come from here: build/icon.icon (the Icon Composer
-// document) is the mac source of truth, compiled by actool at package
-// time into Assets.car (macOS 26 Liquid Glass) + a fallback icns; the
-// hand-packed build/icon.icns replaces that fallback's 256px cap via
-// scripts/after-pack.cjs (pre-Tahoe keeps full-res).
+// The engine's layered macOS icon (build/icon.icon, compiled by Xcode 26)
+// is gone: LockedIn uses the flat icon on every system (v4.0 plan 6.2).
 //
-// Renders each size DIRECTLY from the SVG (resvg) — sharper squircle
-// edges than downsampling a raster. Committed outputs; rerun only when
-// the design changes: `node scripts/make-icons.mjs`.
+// Each size is drawn straight from the SVG (resvg), which is sharper than
+// shrinking a picture. The outputs are committed; run this only when the
+// drawing changes: `node scripts/make-icons.mjs`.
 import { Resvg } from "@resvg/resvg-js";
-import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -53,3 +53,18 @@ console.log(`build/icon.ico  ${ICO_SIZES.join("/")} — ${(ico.length / 1024).to
 const png512 = render(512);
 writeFileSync(path.join(root, "build", "icon.png"), png512);
 console.log(`build/icon.png  512×512 — ${(png512.length / 1024).toFixed(1)} KB`);
+
+// ---- build/icon.icns: the macOS icon ------------------------------------
+if (process.platform === "darwin") {
+	const set = path.join(mkdtempSync(path.join(os.tmpdir(), "lockedin-icon-")), "icon.iconset");
+	mkdirSync(set);
+	for (const size of [16, 32, 128, 256, 512]) {
+		writeFileSync(path.join(set, `icon_${size}x${size}.png`), render(size));
+		writeFileSync(path.join(set, `icon_${size}x${size}@2x.png`), render(size * 2));
+	}
+	execFileSync("iconutil", ["-c", "icns", set, "-o", path.join(root, "build", "icon.icns")]);
+	rmSync(path.dirname(set), { recursive: true, force: true });
+	console.log("build/icon.icns 16 to 1024");
+} else {
+	console.log("build/icon.icns skipped: iconutil is on macOS only");
+}

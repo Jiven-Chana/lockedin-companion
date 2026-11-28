@@ -1,0 +1,283 @@
+name: Desktop release
+
+# LockedIn's four installers (v4.0 plan 8.1; DECISIONS V-105, V-111):
+# macOS Apple Silicon, macOS Intel, Windows x64, Linux x64 (AppImage).
+# Adapted from the engine's release workflow (LearnHarness cb25c8e; see
+# NOTICE). Nothing is signed with a certificate, so there are no secrets.
+#
+#   Run by hand   builds all four and keeps them with the run for a week.
+#                 Publishes nothing. This is the rehearsal.
+#   Tag v<x.y.z>  (it must equal package.json's version) builds all four,
+#                 uploads them to ONE DRAFT release, and checks the draft.
+#                 The workflow never publishes: Jiven does, by hand.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Serialize separate runs for the same ref; never cancel an upload in flight.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  quality:
+    name: Release gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run plugins:setup
+      - name: Tag must match package.json
+        if: github.event_name == 'push'
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const {version} = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (process.env.GITHUB_REF_NAME !== `v${version}`) {
+              console.error("Release tag must equal v" + version);
+              process.exit(1);
+            }
+          '
+      - run: npm run companion:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run lint
+
+  draft:
+    name: Prepare one draft
+    needs: quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # This job succeeds without creating anything on manual rehearsals.
+      # Preparing once avoids a list-miss/create race between the four jobs.
+      - name: Create or reuse the tag's draft
+        if: github.event_name == 'push'
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const {owner, repo} = context.repo;
+            const tag = context.ref.replace(/^refs\/tags\//, "");
+            const version = tag.slice(1);
+            const releases = await github.paginate(github.rest.repos.listReleases, {
+              owner, repo, per_page: 100,
+            });
+            const matches = releases.filter(release =>
+              release.tag_name === tag || release.tag_name === version);
+            if (matches.length > 1) {
+              throw new Error(`Multiple releases match ${tag}; resolve them before uploading.`);
+            }
+            if (matches.length === 1) {
+              if (!matches[0].draft) {
+                throw new Error(`${tag} is already published; refusing to modify it.`);
+              }
+              core.info(`Reusing draft ${matches[0].id} for ${tag}`);
+              return;
+            }
+            const {data} = await github.rest.repos.createRelease({
+              owner, repo, tag_name: tag, name: version, draft: true,
+            });
+            core.info(`Created draft ${data.id} for ${tag}`);
+
+  package:
+    name: Package (${{ matrix.platform }})
+    needs: [quality, draft]
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Each system is built on its own machine: Next traces native
+          # binaries for the machine it builds on.
+          - os: macos-26
+            platform: mac-arm64
+            arch: arm64
+            builder_args: --mac --arm64
+            unpacked: dist/mac-arm64/LockedIn.app/Contents
+          # GitHub's Intel Mac runner. If this label is retired, Intel Macs
+          # need a paid runner or are dropped (plan section 11).
+          - os: macos-15-intel
+            platform: mac-x64
+            arch: x64
+            builder_args: --mac --x64
+            unpacked: dist/mac/LockedIn.app/Contents
+          - os: windows-2025
+            platform: windows-x64
+            arch: x64
+            builder_args: --win --x64
+            unpacked: dist/win-unpacked
+          - os: ubuntu-24.04
+            platform: linux-x64
+            arch: x64
+            builder_args: --linux --x64
+            unpacked: dist/linux-unpacked
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run plugins:setup
+      - name: Native renderer tests on this OS
+        run: npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
+        env:
+          NODE_ENV: test
+          ELECTRON_RUN_AS_NODE: "1"
+      - run: npm run build
+      # Check the fresh trace before any static copying/curation.
+      - run: node scripts/smoke-provider-runtime.mjs
+      - run: node scripts/build-server.mjs
+      - run: node scripts/smoke-server.mjs --electron
+
+      # macOS: ad-hoc signed, never published by the builder. The builder's
+      # own latest-mac.yml is not used (two jobs would overwrite each other's);
+      # LockedIn's updater reads latest-mac-<arch>.json, written here.
+      - name: Package macOS (ad-hoc signed, not notarized)
+        if: runner.os == 'macOS'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npx electron-builder ${{ matrix.builder_args }} --publish never
+          node scripts/mac-update-manifest.mjs --arch ${{ matrix.arch }}
+      - name: The packaged Mac app is LockedIn, ad-hoc signed, and its signature verifies
+        if: runner.os == 'macOS'
+        run: |
+          app="$(dirname "${{ matrix.unpacked }}")"
+          codesign --verify --deep --strict "$app"
+          codesign -dv "$app" 2>&1 | grep -q "Signature=adhoc"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = "com.lockedin.companion"
+      - name: Upload macOS installer, updater ZIP and manifest → draft
+        if: github.event_name == 'push' && runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/LockedIn-*-mac-${{ matrix.arch }}.dmg dist/LockedIn-*-mac-${{ matrix.arch }}.zip dist/latest-mac-${{ matrix.arch }}.json --clobber
+
+      - name: Windows/Linux release → draft
+        if: github.event_name == 'push' && runner.os != 'macOS'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder ${{ matrix.builder_args }} --publish always
+      - name: Windows/Linux rehearsal (no publish)
+        if: github.event_name == 'workflow_dispatch' && runner.os != 'macOS'
+        run: npx electron-builder ${{ matrix.builder_args }} --publish never
+
+      - name: Initialize packaged providers offline (host and packaged Electron Node)
+        run: |
+          case "$RUNNER_OS" in
+            macOS)
+              payload="${{ matrix.unpacked }}/Resources/server/standalone"
+              runtime="${{ matrix.unpacked }}/MacOS/LockedIn"
+              ;;
+            Windows)
+              payload="${{ matrix.unpacked }}/resources/server/standalone"
+              runtime="${{ matrix.unpacked }}/LockedIn.exe"
+              ;;
+            Linux)
+              payload="${{ matrix.unpacked }}/resources/server/standalone"
+              runtime="${{ matrix.unpacked }}/lockedin"
+              ;;
+          esac
+          node scripts/smoke-provider-runtime.mjs --standalone "$payload"
+          node scripts/smoke-provider-runtime.mjs --standalone "$payload" --runtime "$runtime"
+      - name: Exercise packaged demo runtime (own Electron, no system Chrome)
+        run: |
+          case "$RUNNER_OS" in
+            macOS)
+              node scripts/smoke-demo-runtime.mjs --standalone "${{ matrix.unpacked }}/Resources/server/standalone" --runtime "${{ matrix.unpacked }}/MacOS/LockedIn" --browser
+              ;;
+            Windows)
+              node scripts/smoke-demo-runtime.mjs --standalone "${{ matrix.unpacked }}/resources/server/standalone" --runtime "${{ matrix.unpacked }}/LockedIn.exe" --browser
+              ;;
+            Linux)
+              xvfb-run -a node scripts/smoke-demo-runtime.mjs --standalone "${{ matrix.unpacked }}/resources/server/standalone" --runtime "${{ matrix.unpacked }}/lockedin" --browser
+              ;;
+          esac
+      - name: Save installers and update metadata
+        uses: actions/upload-artifact@v7
+        with:
+          name: lockedin-${{ matrix.platform }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe
+            dist/*.AppImage
+            dist/*.blockmap
+            dist/latest*.yml
+            dist/latest-mac-*.json
+
+  # The last gate before a human publishes: after all four packaging jobs
+  # have uploaded, fail the run unless the tag's single draft release holds
+  # exactly the 11 expected files (two Mac disk images, two Mac updater ZIPs
+  # and their manifests, the Windows installer and its blockmap, the Linux
+  # AppImage, and the two electron-updater feeds) and every feed names its
+  # upload by exact name at the package.json version. Read-only. Manual
+  # rehearsals upload nothing, so the job stays skipped.
+  verify:
+    name: Verify draft release
+    needs: package
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # GitHub hides drafts from tokens without push access. The commands below
+    # remain GET-only; expose this token only to the two API-reading steps.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: List every release, drafts included
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+      - name: Select the tag's single draft
+        run: npx tsx scripts/verify-release.ts select "$RUNNER_TEMP/releases.json" --tag "$GITHUB_REF_NAME" > "$RUNNER_TEMP/draft.json"
+      - name: Download the four update feeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/metadata"
+          for name in latest-mac-arm64.json latest-mac-x64.json latest.yml latest-linux.yml; do
+            id=$(DRAFT="$RUNNER_TEMP/draft.json" NAME="$name" node -e '
+              const fs = require("node:fs");
+              const draft = JSON.parse(fs.readFileSync(process.env.DRAFT, "utf8"));
+              const asset = draft.assets.find((entry) => entry.name === process.env.NAME);
+              if (asset == null) { console.error("draft has no " + process.env.NAME); process.exit(1); }
+              console.log(asset.id);
+            ')
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$id" -H "Accept: application/octet-stream" > "$RUNNER_TEMP/metadata/$name"
+            echo "downloaded $name ($(wc -c < "$RUNNER_TEMP/metadata/$name") bytes)"
+          done
+      - name: Verify draft assets and update feeds
+        run: npx tsx scripts/verify-release.ts verify "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/metadata" --tag "$GITHUB_REF_NAME"
