@@ -193,4 +193,11 @@ describe("the deploy workflow", () => {
 		assert.match(wf, /node website\/build\.mjs --out _site/);
 		assert.match(wf, /actions\/deploy-pages@/);
 	});
+	// The site's first deploy failed: one job uploaded the site and could not list it a moment later (28 Nov 2026).
+	it("uploads in one job and deploys in the next, with a second try", () => {
+		assert.match(wf, /\n {2}build:\n[\s\S]*upload-pages-artifact@[\s\S]*\n {2}deploy:\n[\s\S]*needs: build/);
+		assert.equal(wf.split("\n  deploy:\n")[0]!.includes("actions/deploy-pages@"), false, "the build job does not deploy");
+		assert.equal(wf.match(/uses: actions\/deploy-pages@/g)?.length, 2);
+		assert.match(wf, /if: steps\.deployment\.outcome == 'failure'/);
+	});
 });
