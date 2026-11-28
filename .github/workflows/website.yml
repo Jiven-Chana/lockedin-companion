@@ -1,0 +1,55 @@
+name: Download website
+
+# LockedIn's download site (v4.0 plan 8.4), on GitHub Pages:
+# https://jiven-chana.github.io/lockedin-companion/
+#
+# It is rebuilt when the site's own files change on main, and when a release
+# is PUBLISHED: the build reads the latest published release and writes the
+# four download links and the version into the page. A draft release changes
+# nothing. With no published release the page says "Coming soon".
+#
+# Once only, by Jiven: repository Settings, Pages, Source "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+    paths: ["website/**", ".github/workflows/website.yml"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer one waits for the one in flight.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy the site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - name: Build the site with the latest published release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node website/build.mjs --out _site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5
