@@ -79,7 +79,7 @@
 				<a class="card part mod-tangerine" href="#laptop">
 					<span class="part-n">2</span>
 					<h3>Learning <span class="quiet">· on your laptop</span></h3>
-					<p>Sit down and learn it properly: a tutor that teaches from your own slides, your map of ideas, pictures that build up, your week and your progress.</p>
+					<p>Sit down and learn it properly. A tutor takes each idea from your own slides through four stages, <b>Probe, Predict, Learn, Check</b>, beside your map of ideas, your week and your progress.</p>
 					<span class="link">Try five pieces of it <span aria-hidden="true">↓</span></span>
 				</a>
 			</div>
@@ -168,18 +168,24 @@
 				</div>
 			</article>
 
-			<article class="demo" id="picture" aria-labelledby="pic-h">
+			<article class="demo" id="loop" aria-labelledby="loop-h">
 				<div class="demo-words">
-					<h3 id="pic-h">3. Pictures that build up</h3>
-					<p>An explanation arrives a step at a time, at your pace, with one block to guess before it is shown. Nothing about the guess is marked.</p>
+					<h3 id="loop-h">3. Probe, Predict, Learn, Check</h3>
+					<p>The tutor takes every idea through the same four stages, and the screen always says which one you are in.</p>
+					<ol class="loop-list small">
+						<li><b>Probe.</b> A few short questions to find where you are. Nothing is marked.</li>
+						<li><b>Predict.</b> Before it is taught, you say what you think. Nothing is marked.</li>
+						<li><b>Learn.</b> It is taught a step at a time, with a picture that builds up.</li>
+						<li><b>Check.</b> You answer and it is marked. Only this stage counts.</li>
+					</ol>
 					<div class="row">
-						<button class="btn" data-pic="back" disabled>‹ Back</button>
-						<button class="btn primary" data-pic="next">Next ›</button>
-						<button class="link small" data-pic="all">Show it all</button>
+						<button class="btn" data-loop="back" disabled>‹ Back</button>
+						<button class="btn primary" data-loop="next">Next ›</button>
+						<button class="link small" data-loop="again">Start again</button>
 					</div>
-					<p class="pic-say" data-pic-say aria-live="polite"></p>
+					<p class="pic-say" data-loop-say aria-live="polite"></p>
 				</div>
-				<div class="demo-stage card mod-sky" data-picture></div>
+				<div class="demo-stage card mod-sky" data-loop-stage></div>
 			</article>
 
 			<article class="demo flip" id="week" aria-labelledby="week-h">

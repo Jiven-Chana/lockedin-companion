@@ -17,7 +17,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { PHONE_LOOK_MARKS, phoneLookCss } from "../src/core/companion/index.ts";
+import { LEARN_COPY, PHONE_LOOK_MARKS, phoneLookCss } from "../src/core/companion/index.ts";
 import { SYSTEMS, downloadsFor, megabytes, pickSystem } from "../website/pick.js";
 import { releaseForPage as releaseForPageRaw } from "../website/build.mjs";
 
@@ -115,7 +115,15 @@ describe("what the page must say and do", () => {
 		assert.match(html, /<a class="skip" href="#download">/);
 	});
 	it("five working pieces of the laptop app", () => {
-		for (const id of ["map", "question", "picture", "week", "progress"]) assert.match(html, new RegExp(`<article class="demo[^"]*" id="${id}"`));
+		for (const id of ["map", "question", "loop", "week", "progress"]) assert.match(html, new RegExp(`<article class="demo[^"]*" id="${id}"`));
+	});
+	// Jiven, 28 Nov: "Probe predict learn check is the wording we want. The cycle isnt shown in the website too."
+	it("the Learn loop is on the site in its four words, the same four the app's Learn bar shows", () => {
+		assert.match(html, /<h3 id="loop-h">3\. Probe, Predict, Learn, Check<\/h3>/);
+		for (const word of ["Probe", "Predict", "Learn", "Check"]) assert.match(html, new RegExp(`<li><b>${word}\\.</b>`));
+		const { level, guess, learn, check } = LEARN_COPY.stages;
+		assert.deepEqual([level, guess, learn, check], ["Probe", "Predict", "Learn", "Check"]);
+		assert.ok(read("website/site.js").includes('const STAGES = ["Probe", "Predict", "Learn", "Check"];'));
 	});
 	// Jiven, 28 Nov: "you didnt put the phone features on there too. The whole point is we have a 2 part system between
 	// phone and laptop. Getting started and 'Learning'."

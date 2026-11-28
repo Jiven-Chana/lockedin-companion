@@ -429,8 +429,12 @@ export const LEARN_COPY = {
 		revisit: (n: number, named: string) => ({ label: `${n} ${n === 1 ? "idea" : "ideas"} to revisit`, goal: `Go back over what I got wrong: ${named}.` }),
 		sheet: { label: "Work through a sheet", goal: "I'll attach a problem sheet or a worked solution: walk me through it, then set me one like it to try myself." },
 	},
-	/** The stages of a Learn session, named on screen (v3.1.1): a guess, the teaching and a check never look alike. */
-	stages: { level: "Find your level", plan: "Plan", guess: "Guess", learn: "Learn", check: "Check" },
+	/**
+	 * The stages of a Learn session, named on screen (v3.1.1). The loop is Probe, Predict, Learn, Check, in those
+	 * words (v4.0, V-113): v3.1.1 had written "Find your level" and "Guess" for the first two. "Plan" sits between
+	 * Probe and the loop for each idea. The keys keep their older names; only what the screen says changed.
+	 */
+	stages: { level: "Probe", plan: "Plan", guess: "Predict", learn: "Learn", check: "Check" },
 	stageNote: {
 		level: "A few short questions · nothing is marked",
 		plan: "What we'll cover, from where you are",

@@ -169,52 +169,72 @@ const MAP_SAYS = {
 	});
 }
 
-// ─── 3. a picture that builds up ─────────────────────────────────────────────
+// ─── 3. the loop: Probe, Predict, Learn, Check ──────────────────────────────
+// One idea taken through the four stages of a Learn session, in the app's
+// own words for them (LEARN_COPY.stages). Probe and Predict are never marked;
+// Learn is a picture that builds up; only Check counts.
 {
-	const blocks = ["Inputs: numbers describing one example", "Each input is multiplied by its weight", "Add them up: the weighted sum", "Compare the sum with the threshold", "Output: 1 if it is above, 0 if not"];
-	const says = [
-		"First, a guess. What comes out at the end? Nothing is marked.",
+	const STAGES = ["Probe", "Predict", "Learn", "Check"];
+	const BLOCKS = ["Inputs: numbers describing one example", "Each input is multiplied by its weight", "Add them up: the weighted sum", "Compare the sum with the threshold", "Output: 1 if it is above, 0 if not"];
+	const LEARN_SAYS = [
 		"It starts with the inputs: one number for each thing known about the example.",
 		"Each input has a weight: how much it should count.",
 		"Multiply each input by its weight and add the results. One number.",
 		"The threshold is the bar that number has to clear.",
 		"So a perceptron says yes or no, and learning means moving the weights.",
 	];
-	const stage = $("[data-picture]");
-	const say = $("[data-pic-say]");
-	const pic = el("div", { class: "pic" });
-	const nodes = blocks.map((text) => el("div", { class: "pic-block", text }));
-	const guess = el("div", { class: "pic-guess" }, ...["A yes or a no (1 or 0)", "Any number at all"].map((text, i) => {
-		const b = el("button", { class: "btn", type: "button", text });
-		b.addEventListener("click", () => {
-			guessed = i === 0 ? "Yes. " : "Not quite: it is a yes or a no. ";
-			go(1);
-		});
-		return b;
-	}));
-	pic.append(...nodes, guess);
-	stage.append(pic);
-	let step = 0;
-	let guessed = "";
-	function go(to) {
-		step = Math.max(0, Math.min(blocks.length, to));
-		nodes.forEach((node, i) => {
-			const last = i === blocks.length - 1;
-			// Before the guess the last block is a hole; after it, blocks arrive in order.
-			node.toggleAttribute("data-gone", step === 0 ? !last : i >= step);
-			node.toggleAttribute("data-lit", step > 0 && i === step - 1);
-			node.toggleAttribute("data-hole", step === 0 && last);
-			node.textContent = step === 0 && last ? "?" : blocks[i];
-		});
-		guess.hidden = step !== 0;
-		say.textContent = (step === 1 ? guessed : "") + says[step];
-		$('[data-pic="back"]').disabled = step === 0;
-		$('[data-pic="next"]').disabled = step === blocks.length;
+	// The walk: one Probe, one Predict, a Learn step for each block, one Check.
+	const STEPS = [{ stage: 0 }, { stage: 1 }, ...BLOCKS.map((_, i) => ({ stage: 2, upto: i + 1 })), { stage: 3 }];
+	const stage = $("[data-loop-stage]");
+	const say = $("[data-loop-say]");
+	let at = 0;
+	let said = "";
+	const choice = (text, onPick, cls = "btn") => { const b = el("button", { class: cls, type: "button", text }); b.addEventListener("click", onPick); return b; };
+
+	function draw() {
+		const step = STEPS[at];
+		const strip = el("div", { class: "stages", role: "list", "aria-label": "The four stages" }, ...STAGES.map((name, i) => el("span", { class: "stage", role: "listitem", "data-on": String(i === step.stage), "data-done": String(i < step.stage), text: name })));
+		let body;
+		if (step.stage === 0) {
+			body = el("div", { class: "pic" }, el("p", { class: "loop-ask", text: "In a neural network, what is a weight?" }), el("div", { class: "pic-guess" },
+				choice("How much one input counts", () => { said = "You have met weights, so the plan goes quicker over them. "; go(1); }),
+				choice("How big the network is", () => { said = "Weights are new to you, so the plan starts with them. "; go(1); }),
+				choice("I don't know yet", () => { said = "Weights are new to you, so the plan starts with them. "; go(1); })));
+			say.textContent = "Probe. A few short questions to find where you are, so the plan fits you. Nothing is marked.";
+		} else if (step.stage === 1) {
+			const nodes = BLOCKS.map((text, i) => el("div", { class: "pic-block", text: i === BLOCKS.length - 1 ? "?" : text, ...(i === BLOCKS.length - 1 ? { "data-hole": true } : { "data-gone": true }) }));
+			body = el("div", { class: "pic" }, ...nodes, el("div", { class: "pic-guess" },
+				choice("A yes or a no (1 or 0)", () => { said = "You predicted right. "; go(2); }),
+				choice("Any number at all", () => { said = "Not quite: it is a yes or a no. Predicting first still helps it stick. "; go(2); })));
+			say.textContent = `${said}Predict. Before it is taught: what comes out at the end? Nothing is marked.`;
+			said = "";
+		} else if (step.stage === 2) {
+			const nodes = BLOCKS.map((text, i) => el("div", { class: "pic-block", text, ...(i >= step.upto ? { "data-gone": true } : {}), ...(i === step.upto - 1 ? { "data-lit": true } : {}) }));
+			body = el("div", { class: "pic" }, ...nodes);
+			say.textContent = `${said}Learn. ${LEARN_SAYS[step.upto - 1]}`;
+			said = "";
+		} else {
+			const feedback = el("div", { class: "feedback", hidden: true });
+			const answers = [["1", true], ["0", false], ["1.2", false]].map(([text, right], n) => choice(text, () => {
+				for (const b of answers) b.disabled = true;
+				answers[0].classList.add("is-answer");
+				if (!right) answers[n].classList.add("is-miss");
+				feedback.hidden = false;
+				feedback.className = `feedback${right ? " right" : ""}`;
+				feedback.replaceChildren(el("b", { text: right ? "Right. " : "Not yet. " }), right ? "0.6 + 0.6 = 1.2, which is above 1, so it outputs 1. The idea moves on your map." : "0.6 + 0.6 = 1.2 is the weighted sum; it is above the threshold of 1, so the output is 1. It comes back later, with its slide.");
+			}, "opt"));
+			body = el("div", { class: "qcard" }, el("p", { class: "q-stem", text: "Inputs 1 and 1, weights 0.6 and 0.6, threshold 1. What does the perceptron output?" }), el("div", { class: "opts" }, ...answers), feedback);
+			say.textContent = "Check. Now you do one. This is the only stage that is marked, and the only one that counts towards securing the idea.";
+		}
+		stage.replaceChildren(strip, body);
+		$('[data-loop="back"]').disabled = at === 0;
+		$('[data-loop="next"]').disabled = at === STEPS.length - 1;
 	}
-	$('[data-pic="back"]').addEventListener("click", () => go(step - 1));
-	$('[data-pic="next"]').addEventListener("click", () => go(step + 1));
-	$('[data-pic="all"]').addEventListener("click", () => go(blocks.length));
-	go(0);
+	function go(to) { at = Math.max(0, Math.min(STEPS.length - 1, to)); draw(); }
+	$('[data-loop="back"]').addEventListener("click", () => go(at - 1));
+	$('[data-loop="next"]').addEventListener("click", () => go(at + 1));
+	$('[data-loop="again"]').addEventListener("click", () => { said = ""; go(0); });
+	draw();
 }
 
 // ─── 4. the week ─────────────────────────────────────────────────────────────
