@@ -108,6 +108,19 @@ describe("several files at once", () => {
 		assert.deepEqual(r.done, ["A.PDF", "C.MD"]);
 		assert.deepEqual(r.failed, [{ name: "b.docx", error: "b.docx: add PDF, Markdown, text or a web page" }]);
 	});
+	it("a file over 25 MB is named and never sent, and the others still go (v4.0)", async () => {
+		// Jiven's first run of the desktop app, 28 Nov: an HCI deck over the limit came back as "Not added: Internal error".
+		const sent: string[] = [];
+		const r = await eachFile([{ name: "small.pdf", size: 1000 }, { name: "The Human in HCI.pdf", size: 27 * 1024 * 1024 }, { name: "notes.md", size: 10 }], async (f) => { sent.push(f.name); return f.name; });
+		assert.deepEqual(sent, ["small.pdf", "notes.md"]);
+		assert.deepEqual(r.failed, [{ name: "The Human in HCI.pdf", error: "The Human in HCI.pdf is over 25 MB" }]);
+		assert.equal(MATERIALS_COPY.couldNotRead(r.failed), "Not added: The Human in HCI.pdf is over 25 MB");
+	});
+	it("a body the server cannot read in says so, not \"Internal error\"", async () => {
+		const { readUploads } = await import("../src/server/companion/http.ts");
+		const cut = new Request("http://127.0.0.1/api/companion/modules/NC/materials/quick", { method: "POST", headers: { "content-type": "multipart/form-data; boundary=x" }, body: "--x\r\ncontent-disposition: form-data; name=\"file\"; filename=\"big.pdf\"\r\n\r\n%PDF cut short" });
+		await assert.rejects(readUploads(cut), /That file is over 25 MB/);
+	});
 	it("says which could not be read", () => {
 		assert.equal(MATERIALS_COPY.couldNotRead([{ name: "b.docx", error: "b.docx: wrong kind" }]), "Not added: b.docx: wrong kind");
 		assert.match(MATERIALS_COPY.couldNotRead([{ name: "a", error: "a is empty" }, { name: "b", error: "b is over 25 MB" }]), /^Not added: a is empty; b is over 25 MB$/);

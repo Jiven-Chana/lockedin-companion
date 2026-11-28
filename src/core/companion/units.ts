@@ -5,7 +5,7 @@
  * work out which teaching week a module is in.
  */
 
-import { ATTACH_COPY, ATTACH_RULES, LIBRARY_COPY, SETUP_RULES, WEEK_COPY, WEEK_RULES } from "./policy.ts";
+import { ATTACH_COPY, ATTACH_RULES, LIBRARY_COPY, MATERIALS_COPY, MATERIALS_RULES, SETUP_RULES, WEEK_COPY, WEEK_RULES } from "./policy.ts";
 import { addDays, dateKey, startOfWeek } from "./time.ts";
 import type { ModuleInfo } from "./types.ts";
 
@@ -283,10 +283,15 @@ export function materialKind(name: string, head: Uint8Array): "pdf" | "text" | "
  * Send several files one at a time (v3.1): each travels by itself, so the
  * total size never matters, and one that fails is named while the rest go on.
  */
-export async function eachFile<F extends { name: string }, T>(files: readonly F[], send: (file: F, index: number) => Promise<T>): Promise<{ done: T[]; failed: { name: string; error: string }[] }> {
+export async function eachFile<F extends { name: string; size?: number }, T>(files: readonly F[], send: (file: F, index: number) => Promise<T>): Promise<{ done: T[]; failed: { name: string; error: string }[] }> {
 	const done: T[] = [];
 	const failed: { name: string; error: string }[] = [];
 	for (const [i, f] of files.entries()) {
+		// A file over the limit is not sent at all (v4.0): it is named, and the others go on.
+		if (typeof f.size === "number" && f.size > MATERIALS_RULES.maxFileBytes) {
+			failed.push({ name: f.name, error: MATERIALS_COPY.tooBig(f.name) });
+			continue;
+		}
 		try {
 			done.push(await send(f, i));
 		} catch (e) {

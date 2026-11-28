@@ -581,3 +581,8 @@ Built after Jiven tried Part 1 on 28 Nov and said: "Main concern rn is to just g
 - The switch to turn automatic checks off (they are on; the engine's setting exists and is honoured).
 - The phone relay's address built in (7.1), dictation without a key (7.2), the download website (8.4).
 
+### Found by Jiven in the first installed build, and fixed (28 Nov, evening)
+- **"I clicked stop then went into the progress tab… and clicked milestones. Then it's frozen."** The milestones panel's Close button sits in the top 68 px of the window, which the desktop build had made the strip the window is dragged by. A drag region takes every click inside it, even through something drawn over it, so Close did nothing. Every layer drawn over the page (side panels, the weeks sheet, an enlarged picture, notifications, the Week tab's options) is now marked as not for dragging, and a test fails if a new such layer is added without it. Checked in the packaged app by reading the regions (the panel and its Close are "no-drag"); **a real click on Close in the packaged app was not made by me** and is Jiven's to confirm.
+- **A file over 25 MB came back as "Not added: Internal error".** It is now named before it is sent ("… is over 25 MB") and the other files still go.
+- **Confirmed by his run, from the app's own record:** ChatGPT sign-in works in the installed app under the name LockedIn; setup finished with 31 units from his own files, including the weeks sheet for two modules; a Learn session prepared in 5 seconds and showed its first question.
+

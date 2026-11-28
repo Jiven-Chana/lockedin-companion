@@ -1028,6 +1028,9 @@ export const MATERIALS_COPY = {
 	/** Several files, one request each (v3.1): how far through, and which were not added. */
 	reading: (done: number, of: number) => (of > 1 ? `Reading file ${Math.min(done + 1, of)} of ${of}…` : "Reading your material…"),
 	couldNotRead: (failed: readonly { name: string; error: string }[]) => `Not added: ${failed.map((f) => f.error).join("; ")}`,
+	/** A file past the limit is named before it is sent (v4.0): the server could only say "Internal error" for one it could not even read in. */
+	tooBig: (name: string) => `${name} is over 25 MB`,
+	tooBigUnnamed: "That file is over 25 MB",
 	/** Was "Week 1: …", which invited typing a week label on its own. */
 	pastePlaceholder: "Paste your notes here",
 } as const;

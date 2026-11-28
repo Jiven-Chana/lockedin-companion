@@ -34,8 +34,8 @@ export function MaterialUpload({ code, name, weekCount, onSaved, onClose }: { co
 		setError(null);
 		setNotAdded([]);
 		// One request a file (v3.1): the total size never matters, and a file that cannot be read is named while the others are kept.
-		const parts: { name: string; fill: (form: FormData) => void }[] = [
-			...files.map((f) => ({ name: f.name, fill: (form: FormData) => form.append("file", f) })),
+		const parts: { name: string; size?: number; fill: (form: FormData) => void }[] = [
+			...files.map((f) => ({ name: f.name, size: f.size, fill: (form: FormData) => form.append("file", f) })),
 			...(text.trim() ? [{ name: `${name} notes`, fill: (form: FormData) => { form.append("text", text); form.append("name", `${name} notes`); } }] : []),
 		];
 		const r = await eachFile(parts, (part, i) => {

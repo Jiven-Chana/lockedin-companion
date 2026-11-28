@@ -8,6 +8,7 @@
  * checks to every /api route, these included.
  */
 
+import { MATERIALS_COPY } from "../../core/companion/policy.ts";
 import { CompanionError } from "./errors.ts";
 import { companionService, demoEnabled } from "./default.ts";
 import type { CompanionService } from "./service.ts";
@@ -48,7 +49,13 @@ export function companionErrorResponse(err: unknown): Response {
  */
 export async function readUploads(req: Request): Promise<{ name: string; bytes: Uint8Array }[]> {
 	if (!(req.headers.get("content-type") ?? "").includes("multipart/form-data")) throw new CompanionError("bad_request", 400, "send multipart/form-data with one or more \"file\" fields");
-	const form = await req.formData();
+	let form: FormData;
+	try {
+		form = await req.formData();
+	} catch {
+		// A body past the server's limit arrives cut short and cannot be read as a form (v4.0): say what it almost always is.
+		throw new CompanionError("bad_request", 400, MATERIALS_COPY.tooBigUnnamed);
+	}
 	const out: { name: string; bytes: Uint8Array }[] = [];
 	for (const f of form.getAll("file")) {
 		if (f instanceof Blob) out.push({ name: (f as File).name || "upload", bytes: new Uint8Array(await f.arrayBuffer()) });

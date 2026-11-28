@@ -101,6 +101,15 @@ describe("LockedIn's screens inside the desktop window", () => {
 	it("setup, which has no bar, can be dragged by a strip above it", () => {
 		assert.match(css, /\.li-root\[data-desktop\] \.li-setup::before \{[^}]*-webkit-app-region: drag; \}/);
 	});
+	it("anything drawn over the page is not a drag region, so its buttons in the top strip can be pressed", () => {
+		// The first desktop build froze for Jiven on Progress → Milestones: the panel's Close sat over the bar, which took the click.
+		const rule = css.split("\n").find((l) => l.includes("-webkit-app-region: no-drag") && l.includes(".li-side-back"));
+		assert.ok(rule, "no rule takes overlays out of the drag region");
+		// Every layer the stylesheet fixes over the page must be in it (the setup strip is itself the drag region).
+		const fixed = [...css.matchAll(/^(\.li-[a-z-]+) \{[^}]*position: fixed/gm)].map((m) => m[1]!);
+		assert.ok(fixed.length >= 5, String(fixed));
+		for (const layer of fixed) assert.ok(rule.includes(layer), `${layer} is fixed over the page but can still be dragged through`);
+	});
 	it("in a browser nothing changes: every rule needs the mark", () => {
 		for (const l of css.split("\n").filter((x) => x.includes("app-region"))) assert.ok(l.includes("[data-desktop"), l.slice(0, 80));
 	});
