@@ -315,6 +315,28 @@ button.li-hero:active .li-hero-cta { transform: translate(4px, 4px); box-shadow:
 .li-slide[data-page="true"] .li-page-text { border-top: 2px solid var(--li-edge); color: var(--li-slide-ink); }
 .li-slide ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 6px; }
 .li-slides .li-icon-btn { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--li-edge); background: var(--li-card); color: var(--li-ink); font-size: 18px; box-shadow: 3px 3px 0 var(--li-edge); }
+/* A lecture's slides, one page at a time (v4.0): the lecture's ideas beside the page, each a way to its pages. The page takes its own shape and the window scrolls; the controls above it and the ideas beside it stay in view. */
+.li-viewer { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.li-viewer-ideas { display: flex; flex-direction: column; gap: 10px; padding: 16px; position: sticky; top: calc(var(--li-viewer-top, 68px) + 16px); max-height: calc(100vh - var(--li-viewer-top, 68px) - 40px); }
+.li-viewer-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 2px 6px 4px; }
+.li-viewer-idea { display: flex; flex-direction: column; gap: 1px; flex: none; text-align: left; padding: 8px 12px; border-radius: 12px; border: 2px solid transparent; background: none; color: var(--li-ink); }
+.li-viewer-idea b { font-weight: 700; line-height: 1.25; }
+.li-viewer-idea span { color: var(--li-quiet); }
+.li-viewer-idea:hover:not(:disabled) { border-color: var(--li-edge); }
+.li-viewer-idea[aria-current="true"] { background: var(--li-ink); color: var(--li-paper); }
+.li-viewer-idea[aria-current="true"] span { color: inherit; }
+.li-viewer-idea:disabled { cursor: default; color: var(--li-quiet); }
+.li-viewer-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.li-viewer-bar { position: sticky; top: var(--li-viewer-top, 68px); z-index: 5; justify-content: center; gap: 14px; padding: 6px 0 8px; background: var(--li-paper); }
+.li-viewer-goto { gap: 8px; font-weight: 700; flex-wrap: nowrap; }
+.li-viewer-goto .li-input { width: 76px; min-height: 44px; padding: 4px 8px; text-align: center; font-weight: 700; }
+/* A narrow window: the ideas sit above the page, in a short list that scrolls. The tab bar wraps there and is taller, so nothing sticks under it. */
+@media (max-width: 900px) {
+	.li-viewer { grid-template-columns: minmax(0, 1fr); }
+	.li-viewer-ideas { position: static; max-height: none; }
+	.li-viewer-list { max-height: 176px; }
+	.li-viewer-bar { position: static; }
+}
 /* Gaps by idea (V-39): module, idea, question, each a row that opens. */
 .li-gap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .li-gap-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 6px 10px; border: none; border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }

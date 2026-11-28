@@ -942,6 +942,27 @@ export const WEEK_RULES = {
 } as const;
 
 /**
+ * A lecture's slides, one page at a time (v4.0, V-107): the words on the
+ * viewer. `realPage` is whether the unit kept its PDF: "page" for a real
+ * page, "slide" for slide text.
+ */
+export const SLIDES_COPY = {
+	previous: "Previous",
+	next: "Next",
+	ideas: "Ideas",
+	ideasLabel: "The ideas in this lecture, and the pages each is on",
+	word: (realPage: boolean) => (realPage ? "Page" : "Slide"),
+	of: (last: number) => `of ${last}`,
+	goTo: (realPage: boolean) => (realPage ? "Go to page" : "Go to slide"),
+	/** "pages 43–46", "page 48", "slides 3–4": `ranges` is the pages in words, `count` how many there are. */
+	pages: (ranges: string, count: number, realPage: boolean) => `${realPage ? "page" : "slide"}${count > 1 ? "s" : ""} ${ranges}`,
+	/** An idea the map puts on no page of this unit. */
+	noPage: "no page given",
+	none: "No slides yet for this lecture.",
+	noIdeas: "The ideas appear here once the concept map is drawn.",
+} as const;
+
+/**
  * The Week timetable fits the window (v3.0.1): its hours are as tall as the
  * room under its heading allows, between these two sizes. Below the smallest
  * the page scrolls; a block shorter than `oneLinePx` says itself on one line.

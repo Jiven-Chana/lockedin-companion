@@ -517,3 +517,22 @@ The plan is [`v4.0-plan.md`](v4.0-plan.md); the decisions are [`DECISIONS.md`](D
 - High contrast; Safari and Firefox.
 - In dark, a block's shadow is dark on a dark page, as it already was for the other three states.
 
+### Part 1, the Slides tab (plan 5.3): built
+- **A viewer, not a list.** A lecture's Slides tab shows one page, as large as the column allows, with Previous, Next, the left and right arrow keys, and a box to go to a page. A number the unit does not have goes to the nearest page it has. It was a row to open for every page: 120 rows for a 120-page deck.
+- **The lecture's ideas are the way round it.** Beside the page, the ideas in the map's order (an idea after everything it builds on), each with its pages ("pages 43–46", "pages 48, 52–53"). A tap jumps to the first of them; the idea whose pages hold the page on screen is marked, and two ideas on one page are both marked. On a window under 900 px wide the ideas sit above the page in a short list that scrolls.
+- **A slide link anywhere on the lecture's page opens the viewer at that page**: the map's "Open slide", an explainer's slide references, an idea to revisit.
+- **Two choices made while building, for Jiven to confirm:**
+  - The controls sit **above** the page and stay in view while it scrolls; the sketch he approved drew them beneath. A page of A4 notes at full width is about 1,300 px tall, so controls beneath it would be off the screen.
+  - **Opening the Slides tab moves the tabs to the top of the window**, so the page is in view. Without it the lecture's heading and buttons leave room for a strip of the page.
+
+### How the Slides tab was checked
+- 32 new tests (`tests/companion-slides-viewer.test.ts`): page ranges in words, go to a page, the ideas in map order and which is marked, and that the lecture page has the viewer and no row per page. 1,617 companion tests, the typecheck and the lint pass.
+- In Chrome on a copy of Jiven's trial folder, on his 120-page Neural Computation deck: Next, the arrow keys, a jump by idea (page 43, "Biological Neurons" marked), "go to 9999" (page 120), the arrow keys with the cursor in the box (the page does not turn), "go to 48", and "Open slide 16" from the concept map (the Slides tab opens at page 16). Each was read back from the screen.
+- At 1470 x 750 the tabs, the controls and the whole of a slide are in view at once (the slide ends 8 px above the window's edge). Ten window sizes, 735 x 600 to 1920 x 1000: no sideways scroll, nothing cut.
+- A unit of A4 notes (Randomness and Computation, 11 pages), and in dark a unit whose pages run 18 to 38 (Game Theory): "go to 99" lands on 38, and the marked idea is brought into view in the list.
+- A unit with no PDF (a Markdown file of four sections, added for the check): the viewer says "Slide 3 of 4" and shows the slide's text.
+
+### Not checked for the Slides tab
+- Safari and Firefox; high contrast; a screen reader.
+- A deck whose map has no page references: every idea would read "no page given" and could not be tapped.
+

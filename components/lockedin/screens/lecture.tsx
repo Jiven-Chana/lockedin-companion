@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { LEARN_COPY, PACK_COPY, PRACTISE_COPY, packStatusLine, unitWeeks, weeksLabel, MATERIALS_RULES } from "@/src/core";
-import { ApiError, lockedIn, type PackData, type SlideSection } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { LEARN_COPY, PACK_COPY, PRACTISE_COPY, SLIDES_COPY, packStatusLine, unitWeeks, weeksLabel, MATERIALS_RULES } from "@/src/core";
+import { ApiError, lockedIn, type PackData } from "../api";
 import { ConceptMap } from "../concept-map";
 import { ExplainerCard } from "../explainer-card";
 import { fmtDay, fmtTime, useData, usePoll } from "../hooks";
 import { StatusTag } from "../icons";
 import { Prose } from "../prose";
 import { Tint, useLockedIn } from "../root";
-import { SlidePage } from "../slide-page";
+import { SlidesViewer } from "../slides-viewer";
 import { WeeksChip, WeeksSheet } from "../weeks-sheet";
 
 type Tab = "map" | "explainers" | "slides" | "revisit";
@@ -22,6 +22,19 @@ export function LectureScreen({ lectureId }: { lectureId: string }) {
 	const [tab, setTab] = useState<Tab>("map");
 	const [selected, setSelected] = useState<string | null>(null);
 	const [openSlide, setOpenSlide] = useState<number | null>(null);
+	const tabs = useRef<HTMLDivElement>(null);
+	// A slide link anywhere on this page opens the viewer at that page (v4.0).
+	const openSlideAt = (n: number) => {
+		setOpenSlide(n);
+		setTab("slides");
+	};
+	// Opening the Slides tab brings the tabs to the top of the window, so the page and its controls are in view: the lecture's heading and buttons would otherwise leave room for a strip of it.
+	useEffect(() => {
+		if (tab !== "slides" || !tabs.current) return;
+		// Just under the app's own bar, however tall it is: it wraps to two lines on a narrow window.
+		const bar = document.querySelector(".li-rail")?.getBoundingClientRect().height ?? 0;
+		window.scrollTo({ top: tabs.current.getBoundingClientRect().top + window.scrollY - bar - 10 });
+	}, [tab]);
 	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState<string | null>(null);
 	const [confirmRemove, setConfirmRemove] = useState(false);
@@ -121,7 +134,7 @@ export function LectureScreen({ lectureId }: { lectureId: string }) {
 					/>
 				) : null}
 
-				<div role="tablist" aria-label="Lecture" className="li-seg" style={{ alignSelf: "flex-start" }}>
+				<div ref={tabs} role="tablist" aria-label="Lecture" className="li-seg li-lecture-tabs" style={{ alignSelf: "flex-start" }}>
 					{([["map", "Concept map"], ["explainers", `Explainers (${pack.data?.explainers.length ?? 0})`], ["slides", `Slides (${slides.data?.slides.length ?? 0})`], ["revisit", `Ideas to revisit (${openMisses.length})`]] as [Tab, string][]).map(([k, label]) => (
 						<button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>
 					))}
@@ -148,11 +161,11 @@ export function LectureScreen({ lectureId }: { lectureId: string }) {
 									<span>{node.answers ? `${node.answers} ${node.answers === 1 ? "answer" : "answers"} landed here.` : "You haven't been asked about this yet."}</span>
 									{(() => {
 										const ex = pack.data?.explainers.find((e) => e.node === node.id);
-										return ex ? <ExplainerCard explainer={ex} onSlide={(n) => { setOpenSlide(n); setTab("slides"); }} /> : null;
+										return ex ? <ExplainerCard explainer={ex} onSlide={openSlideAt} /> : null;
 									})()}
 									<div className="li-row">
 										<button type="button" className="li-btn primary" disabled={busy || !lecture.hasMaterials} onClick={() => void learn([node.id])}>{LEARN_COPY.ideaButton}</button>
-										{node.slides[0] ? <button type="button" className="li-btn" onClick={() => { setOpenSlide(node.slides[0]!); setTab("slides"); }}>Open slide {node.slides[0]}</button> : null}
+										{node.slides[0] ? <button type="button" className="li-btn" onClick={() => openSlideAt(node.slides[0]!)}>Open slide {node.slides[0]}</button> : null}
 									</div>
 								</div>
 							) : (
@@ -174,20 +187,18 @@ export function LectureScreen({ lectureId }: { lectureId: string }) {
 								key={e.id}
 								explainer={e}
 								busy={busy}
-								onSlide={(n) => { setOpenSlide(n); setTab("slides"); }}
+								onSlide={openSlideAt}
 								onTry={() => { void lockedIn.event("explainer_opened", { lectureId, node: e.node, via: "try" }); void learn([e.node]); }}
 							/>
 						))}
 					</div>
 				) : null}
 
+				{/* One page at a time, with the lecture's ideas as the way round it (v4.0): never a row for every page. */}
 				{tab === "slides" ? (
-					<div className="li-stack" style={{ gap: 10 }}>
-						{(slides.data?.slides ?? []).length === 0 ? <div className="li-card li-empty">No slides yet for this lecture.</div> : null}
-						{(slides.data?.slides ?? []).map((s) => (
-							<SlideRow key={s.number} lectureId={lectureId} slide={s} hasPdf={slides.data?.hasPdf ?? false} open={openSlide === s.number} />
-						))}
-					</div>
+					slides.data
+						? <SlidesViewer lectureId={lectureId} slides={slides.data.slides} hasPdf={slides.data.hasPdf} map={map.data ?? null} page={openSlide} onPage={setOpenSlide} />
+						: <div className="li-card li-empty">{slides.error ? SLIDES_COPY.none : "Loading…"}</div>
 				) : null}
 
 				{tab === "revisit" ? (
@@ -197,7 +208,7 @@ export function LectureScreen({ lectureId }: { lectureId: string }) {
 							<div key={m.id} className="li-card flat li-stack" style={{ gap: 6 }}>
 								<b>{m.questionText}</b>
 								<span><span className="li-muted">Answer:</span> {m.correctLabels.join("; ")}</span>
-								{m.explanation ? <span className="li-small li-muted"><Prose text={m.explanation} onSlide={(n) => { setOpenSlide(n); setTab("slides"); }} /></span> : null}
+								{m.explanation ? <span className="li-small li-muted"><Prose text={m.explanation} onSlide={openSlideAt} /></span> : null}
 							</div>
 						))}
 					</div>
@@ -246,17 +257,5 @@ function PackProgress({ data, onStart, onCancel }: { data: PackData | null; onSt
 			{!data?.running && meta.state === "failed" && (meta.failure ?? "no_answer") === "no_answer" ? <button type="button" className="li-btn primary" onClick={() => onStart(false)}>{PACK_COPY.tryAgain}</button> : null}
 			{!data?.running && meta.state === "ready" ? <button type="button" className="li-btn ghost" onClick={() => onStart(true)}>Regenerate</button> : null}
 		</div>
-	);
-}
-
-/** One slide in the lecture's list. Its page picture is only asked for once the row is open, so a long deck isn't drawn all at once. */
-function SlideRow({ lectureId, slide, hasPdf, open }: { lectureId: string; slide: SlideSection; hasPdf: boolean; open: boolean }) {
-	const [isOpen, setIsOpen] = useState(open);
-	useEffect(() => setIsOpen(open), [open]);
-	return (
-		<details className="li-card flat" open={isOpen} onToggle={(e) => setIsOpen(e.currentTarget.open)} style={{ padding: "14px 20px" }}>
-			<summary style={{ cursor: "pointer", fontWeight: 700 }}><span className="li-muted">{hasPdf ? "Page" : "Slide"} {slide.number} · </span>{slide.title}</summary>
-			{isOpen ? <div className="li-slide-row" style={{ marginTop: 10 }}>{hasPdf ? <SlidePage lectureId={lectureId} slide={slide} hasPdf /> : <Prose text={slide.body} />}</div> : null}
-		</details>
 	);
 }
