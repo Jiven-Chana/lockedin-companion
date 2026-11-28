@@ -247,7 +247,7 @@ button.li-hero:active .li-hero-cta { transform: translate(4px, 4px); box-shadow:
 .li-status.solid { background: var(--li-mint); color: var(--li-on); border-color: var(--li-on); }
 .li-status.shaky { background: linear-gradient(90deg, var(--li-mint) 0 9px, var(--li-card) 9px); padding-left: 16px; }
 .li-status.revisit { background: var(--li-lilac); color: var(--li-on); border-color: var(--li-on); }
-.li-status.notyet { border-style: dashed; background: transparent; }
+/* "Not yet" is the tag as it is: its shape and its word say it, not dashes (v4.0). */
 
 /* ── a session: the bar across the top, then the work ─────────────── */
 .li-focus { min-height: 100vh; display: flex; flex-direction: column; gap: 22px; background: var(--li-paper); padding: 0 0 32px; }
@@ -378,8 +378,7 @@ button.li-idea:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 va
 .li-idea[data-s="shaky"] { background: linear-gradient(90deg, var(--li-mint) 0 10px, var(--li-on-card) 10px); padding-left: 22px; }
 .li-idea[data-s="shaky"] .li-status { background: var(--li-on-card); padding-left: 8px; }
 .li-idea[data-s="revisit"] { background: var(--li-lilac); }
-.li-idea[data-s="notyet"] { background: transparent; color: var(--li-ink); border-style: dashed; border-color: var(--li-ink); box-shadow: none; }
-.li-idea[data-s="notyet"] .li-status { background: transparent; color: var(--li-ink); border-color: var(--li-ink); }
+/* An idea not started is the block as it is (v4.0): the card's fill, a solid outline, the hard shadow, and its "Not yet" tag. It was a dashed, empty outline, so a fresh install's map, where every idea is "Not yet", read as a bare graph. Colour is for progress only. */
 /* A block in a diagram that is not a concept map: it only shows something, so it is flat. */
 .li-idea.plain { background: var(--li-card); color: var(--li-ink); border-color: var(--li-edge); box-shadow: none; justify-content: center; }
 /* A picture that builds up (v3.2). A block that has not arrived keeps its place, unseen. The step's own blocks are in the

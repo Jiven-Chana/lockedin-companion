@@ -503,3 +503,17 @@ The plan is [`v4.0-plan.md`](v4.0-plan.md); the decisions are [`DECISIONS.md`](D
 - Safari and Firefox; high contrast; a screen reader.
 - The first of several files with no week keeps the plain name ("3RC Computation", then "3RC Computation, 2TMs"): V-109 does not rename a unit already saved.
 
+### Part 1, the concept map (plan 5.2): built
+- **An idea not started is a solid block**: the card's fill, a solid outline, the hard shadow, with its "Not yet" tag. It was an empty dashed outline with no shadow, so on a fresh install, where every idea is "Not yet", the map read as a bare graph ("they are just DAGs now"). In since v3.0, and never seen because every check used data that already had answers.
+- **The "Not yet" tag is not dashed either**: on the map, in the map's legend and on a unit's row in the Library.
+- **Colour means progress only**: mint when secured, the mint bar when getting there, lilac to revisit. "Not yet" has none. Its shape and its word still say it.
+
+### How the concept map was checked
+- 8 new tests (`tests/companion-map-notyet.test.ts`) read the stylesheet: no rule gives a "Not yet" block or tag dashes, a see-through fill or no shadow.
+- The lecture page at ten window sizes, 735 x 600 to 1920 x 1000: nothing cut, spilling or overlapping.
+- In Chrome at 1470 x 750, light and dark: a fresh map from Jiven's trial folder (Neural Computation week 5, eight ideas, all "Not yet"), and a map with all four states. The four-state map was made on a copy of his data by answering practice questions through the app: one right and sure (secured), one right and half sure (getting there), one already to revisit, five not started. The computed style of each block was read back: a solid outline and a shadow in every state.
+
+### Not checked for the concept map
+- High contrast; Safari and Firefox.
+- In dark, a block's shadow is dark on a dark page, as it already was for the other three states.
+
