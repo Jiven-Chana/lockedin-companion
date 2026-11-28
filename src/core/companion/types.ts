@@ -475,8 +475,23 @@ export interface SetupWeek {
 	/** "Your week only has room for …", when the total doesn't fit. */
 	message: string | null;
 }
-/** Where setup ends: the student's own first unit, to learn. Null with no slides yet. */
-export interface SetupEnd { lectureId: string; module: string; title: string }
+/** Why a unit is the one setup suggests (v4.0): it is in its module's current week, or it is the earliest there is. */
+export type SetupWhy = "this-week" | "earliest";
+/**
+ * Where setup ends (v4.0, V-107): a suggested unit, said with its module and
+ * its weeks so it is clear which one is meant, why it is suggested, and
+ * every other unit with material, by module, for "Pick something else".
+ * Null with no slides yet. Nothing starts until the student chooses.
+ */
+export interface SetupEnd {
+	lectureId: string;
+	module: string;
+	moduleName: string;
+	title: string;
+	weeks: number[];
+	why: SetupWhy;
+	others: { code: string; name: string; units: { id: string; title: string; weeks: number[] }[] }[];
+}
 export interface SetupView {
 	/** False until the timetable step has made the profile. */
 	started: boolean;

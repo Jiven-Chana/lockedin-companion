@@ -759,10 +759,21 @@ export const SETUP_COPY = {
 		lead: "Get one question on your phone after each lecture.",
 		finish: "Finish",
 	},
+	/** The last screen (v4.0, V-107): three equal choices, and nothing starts until one is made. */
 	end: {
 		title: "You're set up.",
+		ask: "What would you like to do first?",
 		learn: (title: string) => `Learn: ${title}`,
-		learnLead: "Your first session, on your own slides.",
+		/** Which unit is meant: its module and its weeks. */
+		where: (module: string, weeks: string) => `${module} · ${weeks}`,
+		why: { "this-week": "Suggested: it is this week's.", earliest: "Suggested: it is the earliest you have." },
+		other: "Pick something else",
+		otherLead: "Any unit you have slides for.",
+		later: "Not now",
+		laterLead: "Go to Today.",
+		pick: "Which one would you like to start with?",
+		starting: "Starting…",
+		failed: "Couldn't start that. You can start it from Today.",
 		noSlides: "Add your slides and LockedIn will teach from them.",
 		addSlides: "Add your slides",
 		today: "Go to Today",

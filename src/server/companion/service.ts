@@ -756,14 +756,24 @@ export class CompanionService {
 		return this.setup();
 	}
 
-	/** Where setup ends: the first unit in keep-up order, from the student's own slides. */
+	/**
+	 * Where setup ends (v4.0, V-107): the first unit in keep-up order, from the
+	 * student's own slides, as a suggestion with its module, its weeks and why;
+	 * and every other unit with material, by module, to pick from instead.
+	 */
 	private setupEnd(): SetupEnd | null {
 		const profile = this.store.profile();
 		if (!profile) return null;
 		const units = lecturesWithStatus(this.store.state()).filter((l) => l.hasMaterials && l.kind !== "event");
 		const first = pacedUnits({ modules: profile.modules, units, now: this.now(), blocks: 1 })[0]?.lectureId ?? profile.modules.flatMap((m) => this.learnUnits(m.code))[0]?.id;
 		const unit = first ? this.lectureById(first) : undefined;
-		return unit ? { lectureId: unit.id, module: unit.module, title: unit.title } : null;
+		if (!unit) return null;
+		const mod = profile.modules.find((m) => m.code === unit.module);
+		const week = mod ? currentWeek(mod, this.now()).week : null;
+		const others = profile.modules
+			.map((m) => ({ code: m.code, name: m.name, units: this.learnUnits(m.code).filter((u) => u.id !== unit.id).map((u) => ({ id: u.id, title: u.title, weeks: unitWeeks(u) })) }))
+			.filter((m) => m.units.length > 0);
+		return { lectureId: unit.id, module: unit.module, moduleName: mod?.name ?? unit.module, title: unit.title, weeks: unitWeeks(unit), why: week !== null && coversWeek(unit, week) ? "this-week" : "earliest", others };
 	}
 
 	/** The end of setup, reached once. Later steps left for "Later" stay where they always were: Me, the Library, Week. */

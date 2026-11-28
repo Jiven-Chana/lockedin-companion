@@ -536,3 +536,17 @@ The plan is [`v4.0-plan.md`](v4.0-plan.md); the decisions are [`DECISIONS.md`](D
 - Safari and Firefox; high contrast; a screen reader.
 - A deck whose map has no page references: every idea would read "no page given" and could not be tapped.
 
+### Part 1, the end of setup (plan 5.4): built
+- **"What would you like to do first?"** with three choices that look the same: the unit LockedIn suggests, "Pick something else", and "Not now". Setup used to end on one large "Learn: <unit>" for a unit LockedIn picked, with a small "Go to Today" under it.
+- **The suggestion says which unit it is**: its module and its weeks above its name ("Neural Computation · Week 1"), and one line of why: "Suggested: it is the earliest you have.", or "it is this week's" once the module's week is known.
+- **"Pick something else"** lists every other unit with slides, by module, each with its weeks. Choosing one starts Learn on it. It is offered only when there is something else.
+- **"Not now"** goes to Today. Nothing starts until one of the three is chosen.
+
+### How the end of setup was checked
+- 9 new tests in `tests/companion-setup.test.ts`: what the suggestion carries, why it is suggested, what the list holds, units with the same name told apart by their weeks, and that Learn starts only from a tap. 1,626 companion tests, the typecheck and the lint pass.
+- In Chrome on an empty data folder set up with Jiven's own files (13 of them, then four on a second folder for the light theme), walked through setup's steps to the last screen. Before any tap, no request to start anything had been made. The three choices measure the same style and type size, and sit inside the card at ten window sizes, 735 x 600 to 1920 x 1000, in light and dark; the card ends at 516 px, so it fits the shortest window. "Pick something else" listed the other 12 units under their three modules; picking "Neural Computation, week 3" asked to start Learn on that unit; Back returned to the three choices; "Not now" opened Today.
+
+### Not checked for the end of setup
+- **Learn actually starting from this screen.** No AI was connected in the check (it would spend Jiven's ChatGPT usage), so the request was seen leaving with the right unit and the app answered "Learn needs your AI connected". A real install is signed in at step 1.
+- The suggestion reading "it is this week's" on screen (covered by a test, not seen in the browser); Safari and Firefox; a screen reader.
+

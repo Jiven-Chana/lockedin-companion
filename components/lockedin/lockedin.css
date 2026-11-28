@@ -757,6 +757,14 @@ button.li-idea:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 va
 .li-setup-target { min-width: 130px; text-align: center; font-family: var(--li-font-display); font-size: 1.6em; }
 .li-setup-block { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-radius: 14px; background: var(--li-surface); border: 2px solid var(--li-edge); border-left: 6px solid var(--li-accent); }
 .li-setup-when { flex: 0 0 150px; }
+/* The end of setup (v4.0): three choices that look the same. The suggestion takes the row; the other two share the next. */
+.li-setup-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.li-setup-choice-wide { grid-column: 1 / -1; }
+.li-setup-choice { flex-direction: column; align-items: flex-start; gap: 4px; min-height: 84px; padding: 14px 18px; }
+.li-setup-choice > b { font-family: var(--li-font-display); font-weight: 800; font-size: 1.25em; line-height: 1.15; letter-spacing: -0.01em; }
+.li-setup-unit { min-height: 52px; padding: 8px 16px; }
+.li-setup-unit-weeks { flex: 0 0 110px; font-family: var(--li-font-display); font-weight: 800; }
+@media (max-width: 560px) { .li-setup-choices { grid-template-columns: minmax(0, 1fr); } }
 .li-setup-reads { color: var(--li-muted); padding: 0 12px; }
 .li-setup-reads summary { cursor: pointer; }
 .li-setup-reads ul { margin: 8px 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
