@@ -17,6 +17,7 @@ import { notesForTutor, type TutorNotes } from "./notes.ts";
 import { LEARN_COPY, LEARN_RULES, LEARN_SAYS, RESUME_RULES } from "./policy.ts";
 import { isGuess, isShowMeAnswer, questionDataFromCall, toSessionQuestion } from "./question-data.ts";
 import { lastSlideRef, parseSlideRefs, trimSlides } from "./slides.ts";
+import { unitWeeks } from "./units.ts";
 import type { CompanionSession, IntentSuggestion, LearnArtifactKind, LearnItem, LearnPlanView, LearnScope, LearnStage, LearnWhere, LeveledStep, Lecture, SessionSpec, SessionView, StudyMode, Verdict, WhereLevel, WrittenMark } from "./types.ts";
 
 /** How many ideas a plan may hold for a sitting of this length: about one per ten minutes. */
@@ -84,7 +85,11 @@ const DEFAULT_WANT: Record<LearnScope, string> = {
 	week: "Teach me this week's lectures.",
 };
 
-const unitLine = (l: Lecture) => `${l.title}${l.week > 0 ? (l.weekTo && l.weekTo > l.week ? ` (weeks ${l.week} to ${l.weekTo})` : ` (week ${l.week})`) : ""}${l.attended === false ? " (I missed it)" : ""}`;
+/** A unit as the tutor reads it: every week it is taught in (v4.0), "(week 3)" or "(weeks 2, 3)". */
+const unitLine = (l: Lecture) => {
+	const weeks = unitWeeks(l);
+	return `${l.title}${weeks.length ? ` (${weeks.length > 1 ? "weeks" : "week"} ${weeks.join(", ")})` : ""}${l.attended === false ? " (I missed it)" : ""}`;
+};
 
 /**
  * The first message of a Learn session. The tutor's instructions

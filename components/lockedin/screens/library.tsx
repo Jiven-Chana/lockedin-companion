@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
-import { LEARN_COPY, NOTE_COPY, PACK_COPY, PRACTISE_COPY, SHARE_COPY, WEEK_SHARES, unitNotes, weekLabel, type WeekShare } from "@/src/core";
+import { LEARN_COPY, NOTE_COPY, PACK_COPY, PRACTISE_COPY, SHARE_COPY, WEEK_COPY, WEEK_SHARES, coversWeek, needsWeeks, unitNotes, unitWeeks, weekLabel, type WeekShare } from "@/src/core";
 import { AddModule } from "../add-module";
 import { ApiError, lockedIn, type CourseModule, type LectureWithStatus } from "../api";
 import { fmtDay, useData } from "../hooks";
@@ -18,10 +18,8 @@ import { MaterialUpload } from "../material-upload";
 import { MicButton, useMic } from "../mic";
 import { ModuleNotes } from "../module-notes";
 import { Tint, useLockedIn } from "../root";
-import { SetWeek } from "../set-week";
 import { PageHead } from "../shell";
-
-const WEEKS = Array.from({ length: 20 }, (_, i) => i + 1);
+import { WeeksChip, WeeksSheet } from "../weeks-sheet";
 
 function WeekControl({ mod, onChange }: { mod: CourseModule; onChange: () => void }) {
 	const [open, setOpen] = useState(false);
@@ -47,7 +45,8 @@ function WeekControl({ mod, onChange }: { mod: CourseModule; onChange: () => voi
 	if (!open) return <button type="button" className="li-chip" onClick={() => setOpen(true)} aria-label={`${mod.name}: ${label}. Change`}>{label}</button>;
 	return (
 		<div className="li-card flat li-row" style={{ gap: 10, padding: 12 }}>
-			<label className="li-row" style={{ gap: 6 }}>This is week <select className="li-input" style={{ width: "auto" }} value={week} onChange={(e) => setWeek(Number(e.target.value))}>{WEEKS.map((w) => <option key={w} value={w}>{w}</option>)}</select></label>
+			{/* As many weeks as the module's sheet shows (v4.0), and the week it is already in if that is later. */}
+			<label className="li-row" style={{ gap: 6 }}>This is week <select className="li-input" style={{ width: "auto" }} value={week} onChange={(e) => setWeek(Number(e.target.value))}>{Array.from({ length: Math.max(mod.weekCount, mod.week ?? 0) }, (_, i) => i + 1).map((w) => <option key={w} value={w}>{w}</option>)}</select></label>
 			<label className="li-row" style={{ gap: 6 }}><input type="checkbox" checked={inReading} onChange={(e) => setInReading(e.target.checked)} /> and it&apos;s a reading week</label>
 			<label className="li-row" style={{ gap: 6 }}>Reading weeks after week <input className="li-input" style={{ width: 90 }} value={reading} onChange={(e) => setReading(e.target.value)} placeholder="e.g. 6" /></label>
 			<button type="button" className="li-btn primary" onClick={save}>Save</button>
@@ -94,6 +93,8 @@ export function LibraryScreen() {
 	const mic = useMic(useCallback((t: string) => setQ((x) => (x ? `${x.trimEnd()} ${t}` : t).replace(/[.?!]+$/, "")), []), "search");
 	const [adding, setAdding] = useState<string | null>(null);
 	const [knowing, setKnowing] = useState<string | null>(null);
+	// The module whose weeks sheet is open (v4.0): from its header, from a unit's weeks, or by itself after an upload.
+	const [weeksOf, setWeeksOf] = useState<string | null>(null);
 	// "Rewrite questions" (v3.1) asks first: it uses the student's AI, so it never happens by itself.
 	const [rewriting, setRewriting] = useState<string | null>(null);
 	async function rewrite(code: string) {
@@ -132,13 +133,13 @@ export function LibraryScreen() {
 	const hits = search.data ? new Set(search.data.map((l) => l.id)) : null;
 	const modules = course.data ?? [];
 
-	// A unit is one row: its week, said once (v3.0.1), its title, and a line under the title only when there is something to say.
+	// A unit is one row: its weeks, said once (v3.0.1), its title, and a line under the title only when there is something to say.
 	const unitRow = (l: LectureWithStatus, thisWeek: boolean) => {
 		const notes = [l.start ? fmtDay(l.start, now) : null, ...unitNotes(l, thisWeek)].filter(Boolean);
 		return (
 		<div key={l.id} className="li-tl">
-			{/* The week is a button on every unit made from material (v3.1.1): it can be changed at any time, and can be a range. A timetabled lecture's week comes from the calendar. */}
-			<span className="li-tl-time">{l.start ? weekLabel(l.week, l.weekTo) : <SetWeek lectureId={l.id} title={l.title} week={l.week} weekTo={l.weekTo} onSaved={() => void course.reload()} />}</span>
+			{/* A unit made from material says its weeks on a button that opens its module's sheet (v4.0). A timetabled lecture's week comes from the calendar. */}
+			<span className="li-tl-time">{l.start ? weekLabel(l.week) : <WeeksChip title={l.title} weeks={unitWeeks(l)} onOpen={() => setWeeksOf(l.module)} />}</span>
 			<span style={{ flexGrow: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
 				<Link href={`/app/library/${l.id}`}><b>{l.title}</b></Link>
 				{notes.length ? <span className="li-small li-muted">{notes.join(" · ")}</span> : null}
@@ -169,7 +170,6 @@ export function LibraryScreen() {
 			{modules.map((m) => {
 				const shown = hits ? m.units.filter((l) => hits.has(l.id)) : m.units;
 				if (hits && shown.length === 0) return null;
-				const weeks = [...new Set(shown.map((u) => u.week))].sort((a, b) => (a || 99) - (b || 99));
 				return (
 					<Tint key={m.code} module={m.code}>
 						<section className="li-stack" aria-labelledby={`m-${m.code}`}>
@@ -188,6 +188,8 @@ export function LibraryScreen() {
 								<div className="li-row" style={{ gap: 12 }}>
 									{/* Beside the module's other quiet actions (v3.0.1), so a long module name never pushes it onto a row of its own. */}
 									<button type="button" className="li-btn ghost" onClick={() => setAdding(adding === m.code ? null : m.code)}><Icon.plus />Add course material</button>
+									{/* One sheet for the whole module's weeks (v4.0): only when it has a unit made from material to put on it. */}
+									{m.units.some((l) => !l.start) ? <button type="button" className="li-btn ghost li-small" onClick={() => setWeeksOf(m.code)}>{WEEK_COPY.setWeeks}</button> : null}
 									{m.units.some((l) => l.hasMaterials) ? <button type="button" className="li-btn ghost li-small" aria-expanded={knowing === m.code} onClick={() => setKnowing(knowing === m.code ? null : m.code)}>{NOTE_COPY.link} ›</button> : null}
 									{m.units.some((l) => l.hasMaterials) ? <button type="button" className="li-btn ghost li-small" aria-expanded={rewriting === m.code} onClick={() => setRewriting(rewriting === m.code ? null : m.code)}>{PACK_COPY.rewrite.button}</button> : null}
 									<span style={{ flexGrow: 1 }} />
@@ -203,20 +205,22 @@ export function LibraryScreen() {
 							) : null}
 							{knowing === m.code ? <ModuleNotes code={m.code} onClose={() => setKnowing(null)} /> : null}
 							{adding === m.code ? (
-								<MaterialUpload code={m.code} name={m.name} onClose={() => setAdding(null)} onSaved={(n) => { setAdding(null); setMsg(`${n} ${n === 1 ? "unit" : "units"} added to ${m.name}.`); void course.reload(); }} />
+								<MaterialUpload code={m.code} name={m.name} weekCount={m.weekCount} onClose={() => setAdding(null)} onSaved={(units) => { const n = units.length; setAdding(null); setMsg(`${n} ${n === 1 ? "unit" : "units"} added to ${m.name}.`); void course.reload(); if (needsWeeks(units)) setWeeksOf(m.code); }} />
 							) : null}
 							{shown.length === 0 && adding !== m.code ? (
 								<div className="li-card li-empty">Nothing here yet. Add your slides, notes or a whole semester&apos;s material, and I&apos;ll split it into units.</div>
 							) : null}
 							{shown.length ? (
 								<div className="li-card" style={{ padding: "8px 24px" }}>
-									{weeks.flatMap((w) => shown.filter((u) => u.week === w).map((u) => unitRow(u, w > 0 && m.week === w)))}
+									{/* Already in course order: by first week, units with no week last. "This week" is any unit ticked for the module's week. */}
+									{shown.map((u) => unitRow(u, m.week !== null && coversWeek(u, m.week)))}
 								</div>
 							) : null}
 						</section>
 					</Tint>
 				);
 			})}
+			{weeksOf ? <WeeksSheet key={weeksOf} code={weeksOf} name={modules.find((m) => m.code === weeksOf)?.name} onClose={() => setWeeksOf(null)} onSaved={() => { setWeeksOf(null); void course.reload(); }} /> : null}
 		</>
 	);
 }

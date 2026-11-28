@@ -659,7 +659,29 @@ button.li-idea:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 va
 .li-stage-head b { font-family: var(--li-font-display); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.95em; padding: 1px 10px; border-radius: 8px; border: 2px solid currentColor; }
 .li-stage-head > span:last-child { font-size: 0.88em; }
 .li-step > .li-stage-head { color: var(--li-quiet); }
-/* A unit's week is a button: it can be changed, and can be a range. */
+/* A module's weeks sheet (v4.0): units down, weeks across, a tick box in each cell. It sits over the page; a long module or a long term scrolls inside it, with the unit names and the week numbers staying in view. */
+.li-sheet-back { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--li-edge) 45%, transparent); animation: li-fade-in var(--li-m-page) ease-out; }
+.li-sheet { width: min(940px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--li-paper); color: var(--li-ink); border: var(--li-edge-w) solid var(--li-edge); border-radius: var(--li-radius); box-shadow: var(--li-hard) var(--li-hard) 0 var(--li-edge); outline: none; animation: li-rise var(--li-m-medium) ease-out; }
+.li-sheet-head { padding: 16px 24px; border-bottom: var(--li-edge-w) solid var(--li-edge); gap: 10px; flex-wrap: nowrap; align-items: flex-start; }
+.li-sheet-head > .li-h2 { flex: 1 1 0; min-width: 0; }
+.li-sheet-head > .li-btn { flex: none; }
+.li-sheet-hint { margin: 0; padding: 12px 24px; }
+.li-sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 24px 24px; }
+.li-weeks { width: 100%; border-collapse: separate; border-spacing: 0; }
+.li-weeks :is(th, td) { padding: 6px 4px; text-align: center; background: var(--li-paper); border-bottom: 2px solid var(--li-sand); }
+.li-weeks thead th { position: sticky; top: 0; z-index: 2; width: 40px; min-width: 40px; font-family: var(--li-font-display); font-weight: 800; border-bottom: var(--li-edge-w) solid var(--li-edge); }
+.li-weeks .li-weeks-unit { position: sticky; left: 0; z-index: 1; width: auto; min-width: 160px; padding-right: 14px; text-align: left; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.li-weeks thead .li-weeks-unit { z-index: 3; }
+.li-weeks :is(th, td)[data-now="true"] { background: var(--li-mod-soft); color: var(--li-mod-soft-ink); }
+.li-weeks thead th[data-now="true"] { border-radius: 10px 10px 0 0; }
+.li-weeks .li-weeks-more { width: 48px; min-width: 48px; padding-left: 8px; }
+.li-weeks .li-weeks-more .li-btn { min-height: 32px; padding: 2px 8px; }
+.li-weeks input[type="checkbox"] { appearance: none; display: grid; place-content: center; width: 28px; height: 28px; margin: 0 auto; border: 2px solid var(--li-edge); border-radius: 8px; background: var(--li-card); cursor: pointer; }
+.li-weeks input[type="checkbox"]:checked { background: var(--li-ink); border-color: var(--li-ink); }
+/* The tick is drawn in the paper's colour, so it shows on the ink in light and in dark. */
+.li-weeks input[type="checkbox"]:checked::after { content: ""; width: 7px; height: 13px; border: solid var(--li-paper); border-width: 0 3px 3px 0; transform: translateY(-1px) rotate(45deg); }
+.li-weeks input[type="checkbox"]:focus-visible { border-radius: 8px; }
+/* A unit's weeks are a button that opens its module's sheet. */
 .li-week-chip { cursor: pointer; font-family: var(--li-font-display); font-weight: 800; font-size: 1em; padding: 2px 12px; box-shadow: 3px 3px 0 var(--li-edge); }
 .li-week-chip:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--li-edge); }
 /* The first step of a Learn session: a suggestion is a block to tap; the one tapped stays pressed. */

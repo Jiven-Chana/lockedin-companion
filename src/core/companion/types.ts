@@ -463,7 +463,7 @@ export interface SetupModuleLine {
 	/** Units whose study pack is still being written, and those whose pack is written. */
 	preparing: number;
 	ready: number;
-	list: { id: string; title: string; week: number }[];
+	list: { id: string; title: string; week: number; weeks: number[] }[];
 }
 export interface SetupWeek {
 	energy: EnergyTime[];
@@ -501,9 +501,11 @@ export interface Lecture {
 	/** Module code: "HCI". */
 	module: string;
 	title: string;
-	/** Teaching week; 0 = not known (a unit from material with no week on it). */
+	/** Teaching week; 0 = not known (a unit from material with no week on it). For a unit with several weeks, the first of them: what it is ordered by. */
 	week: number;
-	/** The last week a unit covers, when it covers more than one (v3.1.1): "Weeks 7 to 9". Absent for one week. */
+	/** Every week a unit is taught in (v4.0): sorted, no repeats, not always next to each other. Absent on a timetabled lecture and on a unit saved before v4.0; read it with `unitWeeks`. */
+	weeks?: number[];
+	/** v3.1.1 only: the last week of a range. Read as its weeks by `unitWeeks`, and never written since v4.0. */
 	weekTo?: number;
 	/** Course order within the module, for the roadmap (INT-01-e). */
 	order: number;

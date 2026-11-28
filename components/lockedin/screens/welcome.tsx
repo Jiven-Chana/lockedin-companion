@@ -14,16 +14,16 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CALENDAR_COPY, ENERGY_TIMES, SETUP_COPY, SETUP_RULES, WEEK_COPY, type DetectedModule, type EnergyTime, type SetupModuleLine, type SetupView, type SetupWeek, MATERIALS_COPY, MATERIALS_RULES, eachFile } from "@/src/core";
+import { CALENDAR_COPY, ENERGY_TIMES, SETUP_COPY, SETUP_RULES, needsWeeks, type DetectedModule, type EnergyTime, type SetupModuleLine, type SetupView, type SetupWeek, MATERIALS_COPY, MATERIALS_RULES, eachFile } from "@/src/core";
 import { AddModule } from "../add-module";
 import { ApiError, lockedIn } from "../api";
 import { usePoll } from "../hooks";
 import { Logo } from "../icons";
 import { PhoneSection } from "../phone-section";
 import { Tint } from "../root";
+import { WeeksChip, WeeksSheet } from "../weeks-sheet";
 import { ConnectAi } from "./connect";
 
-const WEEKS = Array.from({ length: 20 }, (_, i) => i + 1);
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
@@ -157,6 +157,7 @@ function SlidesModule({ line, onChanged }: { line: SetupModuleLine; onChanged: (
 	const [note, setNote] = useState<string | null>(null);
 	const [changing, setChanging] = useState(false);
 	const [at, setAt] = useState<[number, number] | null>(null);
+	const [weeksOpen, setWeeksOpen] = useState(false);
 
 	// Each file travels by itself (v3.1): several lectures' PDFs together were too big for one request, and one unreadable file lost the rest.
 	async function add(files: File[]) {
@@ -174,6 +175,8 @@ function SlidesModule({ line, onChanged }: { line: SetupModuleLine; onChanged: (
 		setNote(notes.length ? notes.join(" ") : null);
 		setAt(null);
 		setBusy(false);
+		// Files that did not say their week (a whole-module PDF) open the module's sheet by itself (v4.0), once they are all in.
+		if (needsWeeks(r.done.flatMap((x) => x.units))) setWeeksOpen(true);
 	}
 	const change = async (fn: () => Promise<unknown>) => {
 		try {
@@ -219,15 +222,13 @@ function SlidesModule({ line, onChanged }: { line: SetupModuleLine; onChanged: (
 									defaultValue={u.title}
 									onBlur={(e) => { const t = e.target.value.trim(); if (t && t !== u.title) void change(() => lockedIn.renameUnit(u.id, t)); }}
 								/>
-								<select className="li-input" style={{ width: "auto" }} aria-label="Week" value={u.week} onChange={(e) => void change(() => lockedIn.setUnitWeek(u.id, Number(e.target.value)))}>
-									{u.week === 0 ? <option value={0} disabled>{WEEK_COPY.notSet}</option> : null}
-									{WEEKS.map((w) => <option key={w} value={w}>{WEEK_COPY.week(w)}</option>)}
-								</select>
+								<WeeksChip title={u.title} weeks={u.weeks} onOpen={() => setWeeksOpen(true)} />
 								<button type="button" className="li-link li-small" onClick={() => void change(() => lockedIn.removeMaterials(u.id))}>{SETUP_COPY.slides.remove}</button>
 							</div>
 						))}
 					</div>
 				) : null}
+				{weeksOpen ? <WeeksSheet code={line.code} name={line.name} onClose={() => setWeeksOpen(false)} onSaved={() => { setWeeksOpen(false); onChanged(); }} /> : null}
 			</section>
 		</Tint>
 	);

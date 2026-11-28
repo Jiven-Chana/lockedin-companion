@@ -479,3 +479,27 @@ The plan, how the design was chosen from four, what was built and what was measu
 
 ### Checked, not checked, still missing
 See sections 6 and 7 of the plan. In short: tests, six window sizes, and four real-AI calls (the tutor wrote a stepped picture at the first attempt; a unit's explainers went from 0 of 8 to 8 of 8 drawn by LockedIn). Not checked: a gap written by the tutor inside Learn, dark mode and high contrast, the keyboard alone. Still missing: the two designs left out, and old explainers, which stay still pictures until a study pack is made again.
+
+## v4.0: the app students download (in progress, from 28 Nov 2026)
+
+The plan is [`v4.0-plan.md`](v4.0-plan.md); the decisions are [`DECISIONS.md`](DECISIONS.md) V-104 to V-109. This section is filled in a part at a time, as each is built.
+
+### Part 1, weeks (plan 5.1): built
+- **One sheet per module.** "Set weeks" on a module in the Library opens a sheet: a row for each unit made from the student's material, a column for each teaching week, a tick box in each cell, one Save. A unit can be ticked for several weeks, next to each other or not, and a week for several units. This week's column is marked once the module's week is set. The arrow keys move between boxes.
+- **11 weeks, not 20** (V-108). More columns only when the module's timetable runs longer or a unit is already in a later week; "One more week" adds one, up to 52.
+- **It opens by itself** after an upload that leaves a unit with no week: in setup's slides step and from "Add course material".
+- **The control on each unit is gone.** A unit's weeks are words on a button ("Weeks 2, 3", "Week not set") that opens its module's sheet, in the Library, on the unit's own page and in setup's list.
+- **A unit holds a set of weeks** (`weeks`), with `week` its first, for ordering. A range stored by v3.1.1 (`weekTo`) is read as each of its weeks and is not written again. "This week" in Learn, the Library's "this week" and the week plan all read the set.
+- **Names that tell units apart** (V-109). A new unit whose name would repeat one in its module, or only says the module, takes its week or its file's name.
+
+### How Part 1, weeks, was checked
+- 67 new tests (`tests/companion-weeks.test.ts`, one more in `companion-routes.test.ts`); 1,577 companion tests, the typecheck and the lint pass.
+- On an empty data folder, in Chrome, with Jiven's 14 files uploaded through setup's slides step and no AI connected: seven Neural Computation files came out as "Neural Computation, week 1" to "week 9" (and "Unsupervised Learning"), each in the week its file names; the sheet opened by itself for Randomness and Computation (five files with no week) and for Game Theory; ticks saved and showed on each unit.
+- On a copy of his trial folder (10 Game Theory chapters, 9 with no week): the sheet at ten window sizes from 735 x 600 to 1920 x 1000, with nothing cut or spilling. At 1470 x 750 it is 680 px tall and does not scroll; at 735 x 600 the list scrolls inside the sheet with the week numbers and unit names staying in view. Ticking with the mouse and the keyboard, "One more week", Save, and Escape without saving were each done in the browser and read back.
+- Found and fixed while checking: for the first fifth of a second the sheet was drawn far down the page, because a page moves what arrives on it; it is now drawn at the app's root.
+
+### Not checked for Part 1, weeks
+- A whole-module PDF split by the AI on a fresh folder (no AI was connected, so the 103-page notes stayed one unit); the split itself is unchanged.
+- Safari and Firefox; high contrast; a screen reader.
+- The first of several files with no week keeps the plain name ("3RC Computation", then "3RC Computation, 2TMs"): V-109 does not rename a unit already saved.
+

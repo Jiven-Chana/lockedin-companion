@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LEARN_COPY, PACK_COPY, PRACTISE_COPY, packStatusLine, weekLabel, MATERIALS_RULES } from "@/src/core";
+import { LEARN_COPY, PACK_COPY, PRACTISE_COPY, packStatusLine, unitWeeks, weeksLabel, MATERIALS_RULES } from "@/src/core";
 import { ApiError, lockedIn, type PackData, type SlideSection } from "../api";
 import { ConceptMap } from "../concept-map";
 import { ExplainerCard } from "../explainer-card";
@@ -11,8 +11,8 @@ import { fmtDay, fmtTime, useData, usePoll } from "../hooks";
 import { StatusTag } from "../icons";
 import { Prose } from "../prose";
 import { Tint, useLockedIn } from "../root";
-import { SetWeek } from "../set-week";
 import { SlidePage } from "../slide-page";
+import { WeeksChip, WeeksSheet } from "../weeks-sheet";
 
 type Tab = "map" | "explainers" | "slides" | "revisit";
 
@@ -25,6 +25,7 @@ export function LectureScreen({ lectureId }: { lectureId: string }) {
 	const [busy, setBusy] = useState(false);
 	const [msg, setMsg] = useState<string | null>(null);
 	const [confirmRemove, setConfirmRemove] = useState(false);
+	const [weeksOpen, setWeeksOpen] = useState(false);
 	const lectures = useData(() => lockedIn.lectures());
 	const slides = useData(() => lockedIn.slides(lectureId), [lectureId]);
 	const map = useData(() => lockedIn.map(lectureId), [lectureId]);
@@ -64,11 +65,12 @@ export function LectureScreen({ lectureId }: { lectureId: string }) {
 			<div className="li-stack" style={{ gap: 24 }}>
 				<header className="li-row" style={{ alignItems: "flex-end", paddingRight: 420 }}>
 					<div style={{ display: "flex", flexDirection: "column", gap: 4, flexGrow: 1 }}>
-						<Link href="/app/library" className="li-eyebrow">‹ Library · {lecture.module}{lecture.week > 0 ? ` · ${weekLabel(lecture.week, lecture.weekTo)}` : ""}</Link>
+						<Link href="/app/library" className="li-eyebrow">‹ Library · {lecture.module}{lecture.week > 0 ? ` · ${weeksLabel(unitWeeks(lecture))}` : ""}</Link>
 						<h1 className="li-h1">{lecture.title}</h1>
 						<span className="li-muted li-row" style={{ gap: 8 }}>
 							{lecture.start && lecture.end ? `${fmtDay(lecture.start, now)} ${fmtTime(lecture.start)}–${fmtTime(lecture.end)}` : null}{lecture.attended === false ? " · you weren't there" : ""}
-							{!lecture.start ? <SetWeek lectureId={lecture.id} title={lecture.title} week={lecture.week} weekTo={lecture.weekTo} onSaved={() => void lectures.reload()} /> : null}
+							{/* A unit's weeks open its module's sheet (v4.0), where every unit of the module is set together. */}
+							{!lecture.start ? <WeeksChip title={lecture.title} weeks={unitWeeks(lecture)} onOpen={() => setWeeksOpen(true)} /> : null}
 						</span>
 					</div>
 				</header>
@@ -103,6 +105,7 @@ export function LectureScreen({ lectureId }: { lectureId: string }) {
 					) : null}
 				</div>
 				{msg ? <div className="li-note" role="status">{msg}</div> : null}
+				{weeksOpen ? <WeeksSheet code={lecture.module} onClose={() => setWeeksOpen(false)} onSaved={() => { setWeeksOpen(false); void lectures.reload(); }} /> : null}
 				{lecture.hasMaterials ? (
 					<PackProgress
 						data={pack.data ?? null}

@@ -5,7 +5,7 @@
  * work out which teaching week a module is in.
  */
 
-import { ATTACH_COPY, ATTACH_RULES, LIBRARY_COPY, WEEK_COPY } from "./policy.ts";
+import { ATTACH_COPY, ATTACH_RULES, LIBRARY_COPY, SETUP_RULES, WEEK_COPY, WEEK_RULES } from "./policy.ts";
 import { addDays, dateKey, startOfWeek } from "./time.ts";
 import type { ModuleInfo } from "./types.ts";
 
@@ -93,15 +93,77 @@ export function checkProposal(units: readonly ProposedUnit[], pageCount: number)
 	return null;
 }
 
-/** "Week 3", or "Week not set" for a unit whose week is unknown (0): the one place a week number becomes words (V-25). */
-export function weekLabel(week: number | null | undefined, weekTo?: number | null): string {
-	if (typeof week !== "number" || week <= 0) return WEEK_COPY.notSet;
-	return typeof weekTo === "number" && weekTo > week ? WEEK_COPY.weeks(week, weekTo) : WEEK_COPY.week(week);
+/** "Week 3", or "Week not set" for a week that is unknown (0): where one week number becomes words (V-25). */
+export function weekLabel(week: number | null | undefined): string {
+	return typeof week === "number" && week > 0 ? WEEK_COPY.week(week) : WEEK_COPY.notSet;
 }
 
-/** Whether a unit belongs to a teaching week (v3.1.1): a unit may cover a range, `week` to `weekTo`. */
-export function coversWeek(unit: { week: number; weekTo?: number | undefined }, week: number): boolean {
-	return unit.week > 0 && week >= unit.week && week <= Math.max(unit.week, unit.weekTo ?? unit.week);
+/** What a unit's weeks are read from: the set, or what an older version stored. */
+export type UnitWeeks = { week: number; weeks?: readonly number[] | undefined; weekTo?: number | undefined };
+
+/**
+ * Every week a unit is taught in (v4.0), sorted. The set when there is one;
+ * otherwise the one week, or each week of a range stored by v3.1.1. Empty
+ * when the week is not known.
+ */
+export function unitWeeks(unit: UnitWeeks): number[] {
+	if (unit.weeks) return cleanWeeks(unit.weeks) ?? [];
+	if (!(unit.week > 0)) return [];
+	const to = Math.max(unit.week, unit.weekTo ?? unit.week);
+	return Array.from({ length: to - unit.week + 1 }, (_, i) => unit.week + i);
+}
+
+/** A row of ticks as a set of weeks: whole numbers 1 to 52, sorted, no repeats. Null for anything else. */
+export function cleanWeeks(value: unknown): number[] | null {
+	if (!Array.isArray(value)) return null;
+	if (!value.every((w) => Number.isInteger(w) && w >= 1 && w <= WEEK_RULES.maxWeek)) return null;
+	return [...new Set(value as number[])].sort((a, b) => a - b);
+}
+
+/** "Week 3", "Weeks 2, 3" or "Week not set": a unit's weeks in words. */
+export function weeksLabel(weeks: readonly number[]): string {
+	return weeks.length === 0 ? WEEK_COPY.notSet : weeks.length === 1 ? WEEK_COPY.week(weeks[0]!) : WEEK_COPY.list(weeks);
+}
+
+/** Whether a unit is taught in a teaching week: the one question every "this week" asks. */
+export function coversWeek(unit: UnitWeeks, week: number): boolean {
+	return week > 0 && unitWeeks(unit).includes(week);
+}
+
+/** Units made from material that still have no week: the sheet opens by itself for these (v4.0). */
+export function needsWeeks(units: readonly (UnitWeeks & { start?: string | undefined })[]): boolean {
+	return units.some((u) => !u.start && unitWeeks(u).length === 0);
+}
+
+/**
+ * How many week columns a module's sheet has (v4.0, V-108): the term's 11,
+ * or as far as its timetable or any of its units already goes, plus one for
+ * each press of "One more week". Never past week 52.
+ */
+export function gridWeeks(input: { units: readonly UnitWeeks[]; timetableWeeks: number; extra?: number }): number {
+	const furthest = Math.max(0, ...input.units.map((u) => unitWeeks(u).at(-1) ?? 0));
+	return Math.min(WEEK_RULES.maxWeek, Math.max(WEEK_RULES.termWeeks, input.timetableWeeks, furthest) + Math.max(0, input.extra ?? 0));
+}
+
+const sameName = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * A unit's name, told apart from the others in its module (v4.0, V-109).
+ * Slides named from their first page all take the module's title slide
+ * ("Neural Computation" six times). A name that repeats one already taken,
+ * or only says the module, takes its week ("Neural Computation, week 3");
+ * with no week, or when that is taken too, the file's name ("3RC
+ * Computation, 5NP"). No AI call, and a name nothing else has is left alone.
+ */
+export function distinctTitle(title: string, input: { taken: readonly string[]; module?: string; week: number; file: string; max?: number }): string {
+	const base = title.replace(/\s+/g, " ").trim();
+	const taken = (t: string) => input.taken.some((x) => sameName(x, t)) || (!!input.module && sameName(input.module, t));
+	if (!base || !taken(base)) return base;
+	const max = input.max ?? SETUP_RULES.unitTitleMax;
+	const withTail = (tail: string) => `${base.slice(0, Math.max(1, max - tail.length - 2)).trimEnd()}, ${tail}`;
+	const file = input.file.replace(/\.[a-z0-9]+$/i, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+	const tries = [input.week > 0 ? withTail(`week ${input.week}`) : null, file ? withTail(file) : null].filter((t): t is string => t !== null);
+	return tries.find((t) => !taken(t)) ?? base;
 }
 
 /**

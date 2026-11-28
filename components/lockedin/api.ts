@@ -60,7 +60,9 @@ export interface LearnSheet {
 export interface ChatTurnData { say: string; chips?: string[]; done?: boolean; draft?: Record<string, unknown>; fallback?: boolean }
 export interface CheckinData { started: number; minutes: number; text: string; target: number | null; nextWeek: string; roomMinutes: number; feelings: Record<string, string> }
 export interface PackData { meta: PackMeta | null; explainers: Explainer[]; questions: number; running: boolean }
-export interface CourseModule { code: string; name: string; weekOneStart?: string; readingWeeks?: number[]; share?: "less" | "more"; week: number | null; reading: boolean; units: LectureWithStatus[] }
+export interface CourseModule { code: string; name: string; weekOneStart?: string; readingWeeks?: number[]; share?: "less" | "more"; week: number | null; reading: boolean; weekCount: number; units: LectureWithStatus[] }
+/** A module's weeks sheet (v4.0): its units made from material, how many week columns, and which is this week. */
+export interface ModuleWeeks { code: string; name: string; columns: number; thisWeek: number | null; units: { id: string; title: string; weeks: number[] }[] }
 export interface MaterialProposal {
 	uploadId: string;
 	/** Files in the request that could not be read, by name (v3.1). The others are in `files`. */
@@ -257,8 +259,9 @@ export const lockedIn = {
 	cancelPack: (id: string) => api<PackData>(`/lectures/${encodeURIComponent(id)}/pack`, { method: "DELETE" }),
 	// v0.1 course material and module weeks (F-104, V-18)
 	course: () => api<CourseModule[]>("/course"),
-	/** A unit's week, or the range of weeks it covers (v3.1.1). */
-	setUnitWeek: (lectureId: string, week: number, weekTo?: number) => api<Lecture>(`/lectures/${encodeURIComponent(lectureId)}/week`, { method: "PUT", body: { week, ...(weekTo && weekTo > week ? { weekTo } : {}) } }),
+	/** A module's weeks sheet (v4.0): read it, and save every row at once. */
+	moduleWeeks: (code: string) => api<ModuleWeeks>(`/modules/${encodeURIComponent(code)}/weeks`),
+	setModuleWeeks: (code: string, units: { id: string; weeks: number[] }[]) => api<ModuleWeeks>(`/modules/${encodeURIComponent(code)}/weeks`, { method: "PUT", body: { units } }),
 	setModuleWeek: (code: string, body: { week: number | null; readingWeeks?: number[]; inReadingWeek?: boolean }) => api<CourseModule>(`/modules/${encodeURIComponent(code)}`, { method: "PUT", body }),
 	proposeMaterials: (code: string, form: FormData) => api<MaterialProposal>(`/modules/${encodeURIComponent(code)}/materials`, { raw: form }),
 	saveMaterials: (code: string, body: { uploadId: string; units: { file: number; title: string; week: number; pages: [number, number] }[] }) => api<{ units: Lecture[] }>(`/modules/${encodeURIComponent(code)}/materials`, { method: "PUT", body }),

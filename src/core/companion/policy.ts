@@ -912,14 +912,33 @@ export const MATERIALS_RULES = {
 /** A unit whose material doesn't say which week it belongs to has week 0. It never reads "Week 0" (v1.0 V-25). */
 export const WEEK_COPY = {
 	week: (n: number) => `Week ${n}`,
-	/** A unit that covers several weeks (v3.1.1). */
-	weeks: (from: number, to: number) => `Weeks ${from} to ${to}`,
+	/** A unit taught in several weeks (v4.0): "Weeks 2, 3". They need not be next to each other. */
+	list: (weeks: readonly number[]) => `Weeks ${weeks.join(", ")}`,
 	notSet: "Week not set",
-	set: "Set week",
-	change: "Change its weeks",
-	from: "From week",
-	to: "to week",
+	/** The sheet of tick boxes, one per module (v4.0, V-107). */
+	setWeeks: "Set weeks",
+	sheetTitle: (module: string) => `Set weeks · ${module}`,
+	hint: "Tick each week a unit is taught in. A unit can have several weeks, and a week several units.",
+	thisWeek: (n: number) => `Week ${n} is this week.`,
+	unit: "Unit",
+	cell: (title: string, week: number) => `${title}, week ${week}`,
+	oneMore: "One more week",
+	open: (title: string, label: string) => `${title}: ${label}. Set weeks`,
+	noUnits: "Nothing to set yet. Units appear here once you add course material.",
+	failed: "Couldn't save that. Try again.",
 	save: "Save",
+	cancel: "Cancel",
+} as const;
+
+/**
+ * The weeks a module's sheet shows (v4.0, V-108): a term's worth, and more
+ * only when a unit is already in a later week or the timetable runs longer.
+ * A calendar feed can start part-way through term (Jiven's counted 6 weeks),
+ * so the timetable never makes the sheet shorter than the term.
+ */
+export const WEEK_RULES = {
+	termWeeks: 11,
+	maxWeek: 52,
 } as const;
 
 /**
