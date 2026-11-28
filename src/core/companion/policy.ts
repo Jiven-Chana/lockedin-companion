@@ -953,6 +953,32 @@ export const WEEK_RULES = {
 } as const;
 
 /**
+ * The phone relay the downloaded app talks to (v4.0 plan 7.1; DECISIONS V-106):
+ * Jiven's Cloudflare Worker. A downloaded app has no settings file to read an
+ * address from, so it is here. It is not a secret: pairing needs none, and
+ * every installed copy must know it.
+ *
+ * Installed copies will be on different versions at once, so from v4.0 the
+ * relay must keep answering older apps: an existing route's meaning never
+ * changes, routes are only added (relay/README.md).
+ */
+export const RELAY_RULES = {
+	productionUrl: "https://lockedin-relay.lockedin-relay.workers.dev",
+} as const;
+
+/**
+ * Which relay this copy uses, if any. `COMPANION_RELAY_URL` wins (a
+ * developer's own relay, or "off" for no phone). Otherwise the downloaded
+ * app uses the built-in address, and a developer's checkout or a test uses
+ * none: tests must never reach the real relay.
+ */
+export function relayUrlFor(input: { override?: string | undefined; desktopApp: boolean }): string | null {
+	const override = input.override?.trim();
+	if (override) return /^https?:\/\//.test(override) ? override : null;
+	return input.desktopApp ? RELAY_RULES.productionUrl : null;
+}
+
+/**
  * Updates in the app students download (v4.0, V-111): the words, and where
  * a copy that cannot update itself sends the student. The address becomes
  * the download website's when that exists (plan 8.4).

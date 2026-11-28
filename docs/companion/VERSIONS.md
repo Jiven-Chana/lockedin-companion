@@ -586,3 +586,12 @@ Built after Jiven tried Part 1 on 28 Nov and said: "Main concern rn is to just g
 - **A file over 25 MB came back as "Not added: Internal error".** It is now named before it is sent ("… is over 25 MB") and the other files still go.
 - **Confirmed by his run, from the app's own record:** ChatGPT sign-in works in the installed app under the name LockedIn; setup finished with 31 units from his own files, including the weeks sheet for two modules; a Learn session prepared in 5 seconds and showed its first question.
 
+### Part 3, the phone in the downloaded app (plan 7.1): built
+Jiven, 28 Nov: "The whole point is we have a 2 part system between phone and laptop." The downloaded app had no phone: the relay's address was only ever read from a developer's `.env.local`, so Me said "The phone relay isn't set up on this laptop".
+
+- **The relay's address is built into the downloaded app** (`RELAY_RULES.productionUrl`, V-106). A developer's checkout and the tests still use only `COMPANION_RELAY_URL`, so no test reaches the real relay; `COMPANION_RELAY_URL=off` turns the phone off.
+- **The rule for the relay from now on** is written in `relay/README.md` and `API.md`: an existing route never changes its meaning, because installed copies of several versions use it at once.
+- No change to the relay itself, so no deploy.
+
+**Checked** in the packaged app with its own data folder: setup now has its phone step, and "Get questions on your phone" in Me drew the QR code and a six-digit code from the relay. **Not checked:** pairing a real phone with a downloaded copy, and a notification arriving on it (Jiven's to do with rc.4).
+
