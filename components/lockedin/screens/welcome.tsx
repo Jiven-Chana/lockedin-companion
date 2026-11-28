@@ -14,16 +14,16 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CALENDAR_COPY, ENERGY_TIMES, SETUP_COPY, SETUP_RULES, WEEK_COPY, type DetectedModule, type EnergyTime, type SetupModuleLine, type SetupView, type SetupWeek, MATERIALS_COPY, MATERIALS_RULES, eachFile } from "@/src/core";
+import { CALENDAR_COPY, ENERGY_TIMES, SETUP_COPY, SETUP_RULES, needsWeeks, weeksLabel, type DetectedModule, type EnergyTime, type SetupEnd as SetupEndView, type SetupModuleLine, type SetupView, type SetupWeek, MATERIALS_COPY, MATERIALS_RULES, eachFile } from "@/src/core";
 import { AddModule } from "../add-module";
 import { ApiError, lockedIn } from "../api";
 import { usePoll } from "../hooks";
-import { Logo } from "../icons";
+import { Logo, ModuleMark } from "../icons";
 import { PhoneSection } from "../phone-section";
 import { Tint } from "../root";
+import { WeeksChip, WeeksSheet } from "../weeks-sheet";
 import { ConnectAi } from "./connect";
 
-const WEEKS = Array.from({ length: 20 }, (_, i) => i + 1);
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
@@ -157,6 +157,7 @@ function SlidesModule({ line, onChanged }: { line: SetupModuleLine; onChanged: (
 	const [note, setNote] = useState<string | null>(null);
 	const [changing, setChanging] = useState(false);
 	const [at, setAt] = useState<[number, number] | null>(null);
+	const [weeksOpen, setWeeksOpen] = useState(false);
 
 	// Each file travels by itself (v3.1): several lectures' PDFs together were too big for one request, and one unreadable file lost the rest.
 	async function add(files: File[]) {
@@ -174,6 +175,8 @@ function SlidesModule({ line, onChanged }: { line: SetupModuleLine; onChanged: (
 		setNote(notes.length ? notes.join(" ") : null);
 		setAt(null);
 		setBusy(false);
+		// Files that did not say their week (a whole-module PDF) open the module's sheet by itself (v4.0), once they are all in.
+		if (needsWeeks(r.done.flatMap((x) => x.units))) setWeeksOpen(true);
 	}
 	const change = async (fn: () => Promise<unknown>) => {
 		try {
@@ -219,15 +222,13 @@ function SlidesModule({ line, onChanged }: { line: SetupModuleLine; onChanged: (
 									defaultValue={u.title}
 									onBlur={(e) => { const t = e.target.value.trim(); if (t && t !== u.title) void change(() => lockedIn.renameUnit(u.id, t)); }}
 								/>
-								<select className="li-input" style={{ width: "auto" }} aria-label="Week" value={u.week} onChange={(e) => void change(() => lockedIn.setUnitWeek(u.id, Number(e.target.value)))}>
-									{u.week === 0 ? <option value={0} disabled>{WEEK_COPY.notSet}</option> : null}
-									{WEEKS.map((w) => <option key={w} value={w}>{WEEK_COPY.week(w)}</option>)}
-								</select>
+								<WeeksChip title={u.title} weeks={u.weeks} onOpen={() => setWeeksOpen(true)} />
 								<button type="button" className="li-link li-small" onClick={() => void change(() => lockedIn.removeMaterials(u.id))}>{SETUP_COPY.slides.remove}</button>
 							</div>
 						))}
 					</div>
 				) : null}
+				{weeksOpen ? <WeeksSheet code={line.code} name={line.name} onClose={() => setWeeksOpen(false)} onSaved={() => { setWeeksOpen(false); onChanged(); }} /> : null}
 			</section>
 		</Tint>
 	);
@@ -382,6 +383,62 @@ function Footer({ children, onBack }: { children: React.ReactNode; onBack?: () =
 	);
 }
 
+// ─── the end: three equal choices (v4.0, V-107) ─────────────────────────────
+
+/**
+ * What to do first. The unit LockedIn suggests, said with its module and its
+ * weeks; any other unit with slides; or nothing for now. The three look the
+ * same, and nothing starts until one is chosen.
+ */
+function SetupEnd({ end, busy, onLearn, onToday }: { end: SetupEndView; busy: string | null; onLearn: (lectureId: string) => void; onToday: () => void }) {
+	const [picking, setPicking] = useState(false);
+	if (picking) {
+		return (
+			<>
+				<p className="li-setup-lead">{SETUP_COPY.end.pick}</p>
+				{end.others.map((m) => (
+					<Tint key={m.code} module={m.code}>
+						<section className="li-stack" style={{ gap: 8 }} aria-label={m.name}>
+							<b className="li-row" style={{ gap: 8 }}><ModuleMark module={m.code} small />{m.name}</b>
+							{m.units.map((u) => (
+								<button key={u.id} type="button" className="li-opt li-setup-unit" disabled={busy !== null} onClick={() => onLearn(u.id)}>
+									<span className="li-small li-setup-unit-weeks">{weeksLabel(u.weeks)}</span>
+									<b style={{ flexGrow: 1 }}>{busy === u.id ? SETUP_COPY.end.starting : u.title}</b>
+								</button>
+							))}
+						</section>
+					</Tint>
+				))}
+				<Footer onBack={() => setPicking(false)}>{null}</Footer>
+			</>
+		);
+	}
+	return (
+		<>
+			<p className="li-setup-lead">{SETUP_COPY.end.ask}</p>
+			<div className="li-setup-choices">
+				<Tint module={end.module} className="li-setup-choice-wide">
+					<button type="button" className="li-opt li-setup-choice" disabled={busy !== null} onClick={() => onLearn(end.lectureId)}>
+						<span className="li-small li-row" style={{ gap: 8 }}><ModuleMark module={end.module} small />{SETUP_COPY.end.where(end.moduleName, weeksLabel(end.weeks))}</span>
+						<b>{busy === end.lectureId ? SETUP_COPY.end.starting : SETUP_COPY.end.learn(end.title)}</b>
+						<span className="li-small li-muted">{SETUP_COPY.end.why[end.why]}</span>
+					</button>
+				</Tint>
+				{end.others.length > 0 ? (
+					<button type="button" className="li-opt li-setup-choice" disabled={busy !== null} onClick={() => setPicking(true)}>
+						<b>{SETUP_COPY.end.other}</b>
+						<span className="li-small li-muted">{SETUP_COPY.end.otherLead}</span>
+					</button>
+				) : null}
+				<button type="button" className="li-opt li-setup-choice" disabled={busy !== null} onClick={onToday}>
+					<b>{SETUP_COPY.end.later}</b>
+					<span className="li-small li-muted">{SETUP_COPY.end.laterLead}</span>
+				</button>
+			</div>
+		</>
+	);
+}
+
 // ─── the screen ─────────────────────────────────────────────────────────────
 
 export function WelcomeScreen() {
@@ -443,15 +500,17 @@ export function WelcomeScreen() {
 		}
 	}
 
-	async function learn() {
-		if (!view?.end) return;
-		setBusy(true);
+	// Learn starts only here, from a tap on a unit: the suggestion or one the student picked (v4.0).
+	const [starting, setStarting] = useState<string | null>(null);
+	async function learn(lectureId: string) {
+		setStarting(lectureId);
+		setError(null);
 		try {
-			const { sessionId } = await lockedIn.startLearn({ lectureId: view.end.lectureId });
+			const { sessionId } = await lockedIn.startLearn({ lectureId });
 			router.push(`/app/session/${sessionId}`);
 		} catch (e) {
-			setError(message(e, "Couldn't start that. You can start it from Today."));
-			setBusy(false);
+			setError(message(e, SETUP_COPY.end.failed));
+			setStarting(null);
 		}
 	}
 
@@ -474,22 +533,14 @@ export function WelcomeScreen() {
 					<>
 						<h1 className="li-h1">{SETUP_COPY.end.title}</h1>
 						{view.end ? (
-							<Tint module={view.end.module}>
-								<button type="button" className="li-hero" onClick={() => void learn()} disabled={busy}>
-									<span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-										<span className="li-hero-title">{SETUP_COPY.end.learn(view.end.title)}</span>
-										<span style={{ opacity: 0.9 }}>{SETUP_COPY.end.learnLead}</span>
-									</span>
-									<span className="li-hero-cta">{busy ? "Starting…" : "Start"}</span>
-								</button>
-							</Tint>
+							<SetupEnd end={view.end} busy={starting} onLearn={(id) => void learn(id)} onToday={() => router.push("/app")} />
 						) : (
 							<>
 								<p className="li-muted li-setup-lead">{SETUP_COPY.end.noSlides}</p>
 								<button type="button" className="li-btn primary big" style={{ alignSelf: "flex-start" }} onClick={() => router.push("/app/library")}>{SETUP_COPY.end.addSlides}</button>
+								<button type="button" className="li-btn ghost" style={{ alignSelf: "flex-start" }} onClick={() => router.push("/app")}>{SETUP_COPY.end.today}</button>
 							</>
 						)}
-						<button type="button" className="li-btn ghost" style={{ alignSelf: "flex-start" }} onClick={() => router.push("/app")}>{SETUP_COPY.end.today}</button>
 					</>
 				) : null}
 

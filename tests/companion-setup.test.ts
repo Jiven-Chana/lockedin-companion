@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import type { SlidePage } from "../src/core/companion/index.ts";
-import { SETUP_COPY, SETUP_RULES } from "../src/core/companion/index.ts";
+import { SETUP_COPY, SETUP_RULES, weeksLabel } from "../src/core/companion/index.ts";
 import { ManualClock } from "../src/server/companion/clock.ts";
 import { CompanionContent } from "../src/server/companion/content.ts";
 import { ScriptedEngine } from "../src/server/companion/engines/scripted.ts";
@@ -266,16 +266,74 @@ describe("setup: your week (V-45, V-63)", () => {
 	});
 });
 
+/**
+ * v4.0 Part 1 (plan 5.4; DECISIONS V-107). Jiven, 28 Nov: "in the onboarding
+ * the user may not want to start with that topic so enable an opt out."
+ * Setup ended on one large "Learn: <unit>" that LockedIn picked, with a small
+ * "Go to Today" under it; in his trial several units had the same name, so it
+ * was not even clear which one was meant. It now ends on three equal choices.
+ */
 describe("setup: where it ends", () => {
-	it("with slides: Learn, on the first unit in keep-up order", async () => {
+	const two = async () => {
 		const { svc } = make();
 		await svc.setupTimetable({ calendar: { kind: "none" }, modules: [{ name: "Game Theory", code: "GT" }, { name: "Neural Computation", code: "NC" }] });
 		await svc.quickMaterials("NC", [{ name: "NC_Week1_intro.pdf", bytes: pdf("Perceptrons") }]);
 		await svc.quickMaterials("GT", [{ name: "GT_Week2_nash.pdf", bytes: pdf("Nash equilibrium") }, { name: "GT_Week1_intro.pdf", bytes: pdf("Games in normal form") }]);
+		return svc;
+	};
+
+	it("with slides: a suggestion, the first unit in keep-up order", async () => {
+		const svc = await two();
 		const end = svc.setup().end;
 		assert.deepEqual(end && { module: end.module, title: end.title }, { module: "GT", title: "Games in normal form" });
 		assert.equal(SETUP_COPY.end.learn(end!.title), "Learn: Games in normal form");
 		assert.deepEqual(svc.setupDone().end, end);
+	});
+
+	it("the suggestion says which unit is meant: its module and its weeks", async () => {
+		const end = (await two()).setup().end!;
+		assert.deepEqual([end.moduleName, end.weeks], ["Game Theory", [1]]);
+		assert.equal(SETUP_COPY.end.where(end.moduleName, weeksLabel(end.weeks)), "Game Theory · Week 1");
+	});
+
+	it("and why it is suggested: the earliest there is, until the module's week is known", async () => {
+		const svc = await two();
+		assert.equal(svc.setup().end!.why, "earliest");
+		assert.equal(SETUP_COPY.end.why.earliest, "Suggested: it is the earliest you have.");
+		svc.setModuleWeek("GT", { week: 2 });
+		const end = svc.setup().end!;
+		assert.deepEqual([end.title, end.why], ["Games in normal form", "earliest"], "keeping up starts a week back, so week 1 is still first");
+		svc.setModuleWeek("GT", { week: 1 });
+		assert.equal(svc.setup().end!.why, "this-week");
+		assert.equal(SETUP_COPY.end.why["this-week"], "Suggested: it is this week's.");
+	});
+
+	it("\"Pick something else\" has every other unit with slides, by module, each with its weeks", async () => {
+		const end = (await two()).setup().end!;
+		assert.deepEqual(end.others.map((m) => [m.name, m.units.map((u) => [u.title, u.weeks])]), [
+			["Game Theory", [["Nash equilibrium", [2]]]],
+			["Neural Computation", [["Perceptrons", [1]]]],
+		]);
+		assert.ok(!end.others.some((m) => m.units.some((u) => u.id === end.lectureId)), "the suggestion itself is not in the list");
+	});
+
+	it("units with the same name are told apart by their weeks", async () => {
+		const { svc } = make();
+		await svc.setupTimetable({ calendar: { kind: "none" }, modules: [{ name: "Randomness", code: "RAC" }] });
+		const ids: string[] = [];
+		for (const f of ["1Languages.pdf", "2TMs.pdf", "3Random.pdf"]) ids.push((await svc.quickMaterials("RAC", [{ name: f, bytes: pdf("3RC Computation") }])).units[0]!.id);
+		svc.setModuleWeeks("RAC", { units: ids.map((id, i) => ({ id, weeks: [i + 1] })) });
+		const end = svc.setup().end!;
+		assert.deepEqual([end.title, weeksLabel(end.weeks)], ["3RC Computation", "Week 1"]);
+		assert.deepEqual(end.others[0]!.units.map((u) => weeksLabel(u.weeks)), ["Week 2", "Week 3"]);
+	});
+
+	it("a unit with no week says so", async () => {
+		const { svc } = make();
+		await svc.setupTimetable(gt);
+		await svc.quickMaterials("GT", [{ name: "notes.pdf", bytes: pdf("Bargaining") }]);
+		const end = svc.setup().end!;
+		assert.deepEqual([end.weeks, weeksLabel(end.weeks), end.others], [[], "Week not set", []]);
 	});
 
 	it("with no slides: nothing to learn yet, so the screen offers \"Add your slides\" (V-65)", async () => {
@@ -283,6 +341,30 @@ describe("setup: where it ends", () => {
 		await svc.setupTimetable(gt);
 		assert.equal(svc.setup().end, null);
 		assert.equal(SETUP_COPY.end.addSlides, "Add your slides");
+	});
+
+	describe("the screen", () => {
+		const src = fs.readFileSync(path.join(import.meta.dirname, "..", "components", "lockedin", "screens", "welcome.tsx"), "utf-8");
+		const ended = src.slice(src.indexOf("function SetupEnd("), src.indexOf("// ─── the screen"));
+		it("asks what to do first, with three choices that look the same", () => {
+			assert.ok(ended.includes("SETUP_COPY.end.ask"));
+			assert.equal(ended.split('className="li-opt li-setup-choice"').length - 1, 3, "the suggestion, pick something else, not now");
+			assert.ok(!src.includes("li-hero"), "no choice is drawn larger than the others");
+		});
+		it("the words are the policy's", () => {
+			assert.equal(SETUP_COPY.end.ask, "What would you like to do first?");
+			assert.deepEqual([SETUP_COPY.end.other, SETUP_COPY.end.later], ["Pick something else", "Not now"]);
+			for (const key of ["learn", "where", "why", "other", "otherLead", "later", "laterLead", "pick"]) assert.ok(ended.includes(`SETUP_COPY.end.${key}`), key);
+		});
+		it("nothing starts until one is chosen: Learn starts only from a tap", () => {
+			assert.equal(src.split("lockedIn.startLearn(").length - 1, 1);
+			assert.ok(!/useEffect\([^)]*startLearn/.test(src));
+			assert.match(ended, /onClick=\{\(\) => onLearn\(end\.lectureId\)\}/);
+			assert.match(ended, /onClick=\{\(\) => onLearn\(u\.id\)\}/);
+		});
+		it("\"Pick something else\" is offered only when there is something else", () => {
+			assert.match(ended, /end\.others\.length > 0 \?/);
+		});
 	});
 });
 

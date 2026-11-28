@@ -429,8 +429,12 @@ export const LEARN_COPY = {
 		revisit: (n: number, named: string) => ({ label: `${n} ${n === 1 ? "idea" : "ideas"} to revisit`, goal: `Go back over what I got wrong: ${named}.` }),
 		sheet: { label: "Work through a sheet", goal: "I'll attach a problem sheet or a worked solution: walk me through it, then set me one like it to try myself." },
 	},
-	/** The stages of a Learn session, named on screen (v3.1.1): a guess, the teaching and a check never look alike. */
-	stages: { level: "Find your level", plan: "Plan", guess: "Guess", learn: "Learn", check: "Check" },
+	/**
+	 * The stages of a Learn session, named on screen (v3.1.1). The loop is Probe, Predict, Learn, Check, in those
+	 * words (v4.0, V-113): v3.1.1 had written "Find your level" and "Guess" for the first two. "Plan" sits between
+	 * Probe and the loop for each idea. The keys keep their older names; only what the screen says changed.
+	 */
+	stages: { level: "Probe", plan: "Plan", guess: "Predict", learn: "Learn", check: "Check" },
 	stageNote: {
 		level: "A few short questions · nothing is marked",
 		plan: "What we'll cover, from where you are",
@@ -759,10 +763,21 @@ export const SETUP_COPY = {
 		lead: "Get one question on your phone after each lecture.",
 		finish: "Finish",
 	},
+	/** The last screen (v4.0, V-107): three equal choices, and nothing starts until one is made. */
 	end: {
 		title: "You're set up.",
+		ask: "What would you like to do first?",
 		learn: (title: string) => `Learn: ${title}`,
-		learnLead: "Your first session, on your own slides.",
+		/** Which unit is meant: its module and its weeks. */
+		where: (module: string, weeks: string) => `${module} · ${weeks}`,
+		why: { "this-week": "Suggested: it is this week's.", earliest: "Suggested: it is the earliest you have." },
+		other: "Pick something else",
+		otherLead: "Any unit you have slides for.",
+		later: "Not now",
+		laterLead: "Go to Today.",
+		pick: "Which one would you like to start with?",
+		starting: "Starting…",
+		failed: "Couldn't start that. You can start it from Today.",
 		noSlides: "Add your slides and LockedIn will teach from them.",
 		addSlides: "Add your slides",
 		today: "Go to Today",
@@ -912,14 +927,105 @@ export const MATERIALS_RULES = {
 /** A unit whose material doesn't say which week it belongs to has week 0. It never reads "Week 0" (v1.0 V-25). */
 export const WEEK_COPY = {
 	week: (n: number) => `Week ${n}`,
-	/** A unit that covers several weeks (v3.1.1). */
-	weeks: (from: number, to: number) => `Weeks ${from} to ${to}`,
+	/** A unit taught in several weeks (v4.0): "Weeks 2, 3". They need not be next to each other. */
+	list: (weeks: readonly number[]) => `Weeks ${weeks.join(", ")}`,
 	notSet: "Week not set",
-	set: "Set week",
-	change: "Change its weeks",
-	from: "From week",
-	to: "to week",
+	/** The sheet of tick boxes, one per module (v4.0, V-107). */
+	setWeeks: "Set weeks",
+	sheetTitle: (module: string) => `Set weeks · ${module}`,
+	hint: "Tick each week a unit is taught in. A unit can have several weeks, and a week several units.",
+	thisWeek: (n: number) => `Week ${n} is this week.`,
+	unit: "Unit",
+	cell: (title: string, week: number) => `${title}, week ${week}`,
+	oneMore: "One more week",
+	open: (title: string, label: string) => `${title}: ${label}. Set weeks`,
+	noUnits: "Nothing to set yet. Units appear here once you add course material.",
+	failed: "Couldn't save that. Try again.",
 	save: "Save",
+	cancel: "Cancel",
+} as const;
+
+/**
+ * The weeks a module's sheet shows (v4.0, V-108): a term's worth, and more
+ * only when a unit is already in a later week or the timetable runs longer.
+ * A calendar feed can start part-way through term (Jiven's counted 6 weeks),
+ * so the timetable never makes the sheet shorter than the term.
+ */
+export const WEEK_RULES = {
+	termWeeks: 11,
+	maxWeek: 52,
+} as const;
+
+/**
+ * The phone relay the downloaded app talks to (v4.0 plan 7.1; DECISIONS V-106):
+ * Jiven's Cloudflare Worker. A downloaded app has no settings file to read an
+ * address from, so it is here. It is not a secret: pairing needs none, and
+ * every installed copy must know it.
+ *
+ * Installed copies will be on different versions at once, so from v4.0 the
+ * relay must keep answering older apps: an existing route's meaning never
+ * changes, routes are only added (relay/README.md).
+ */
+export const RELAY_RULES = {
+	productionUrl: "https://lockedin-relay.lockedin-relay.workers.dev",
+} as const;
+
+/**
+ * Which relay this copy uses, if any. `COMPANION_RELAY_URL` wins (a
+ * developer's own relay, or "off" for no phone). Otherwise the downloaded
+ * app uses the built-in address, and a developer's checkout or a test uses
+ * none: tests must never reach the real relay.
+ */
+export function relayUrlFor(input: { override?: string | undefined; desktopApp: boolean }): string | null {
+	const override = input.override?.trim();
+	if (override) return /^https?:\/\//.test(override) ? override : null;
+	return input.desktopApp ? RELAY_RULES.productionUrl : null;
+}
+
+/**
+ * Updates in the app students download (v4.0, V-111): the words, and where
+ * a copy that cannot update itself sends the student. The address becomes
+ * the download website's when that exists (plan 8.4).
+ */
+export const UPDATE_COPY = {
+	title: "Updates",
+	version: (v: string) => `Version ${v || "unknown"}`,
+	ready: (v: string | null) => `${v ? `Version ${v}` : "A new version"} is ready.`,
+	restart: "Restart to update",
+	readyHint: "It also goes in the next time you quit LockedIn.",
+	blocked: (v: string | null) => `${v ? `Version ${v}` : "A new version"} is out, but this copy of LockedIn can't update itself from where it is. Drag LockedIn into your Applications folder and open it from there, or download it again.`,
+	download: "Open the download page",
+	check: "Check now",
+	checking: "Checking for updates…",
+	downloading: (v: string | null) => (v ? `Downloading version ${v}…` : "Downloading an update…"),
+	upToDate: "You have the latest version.",
+	error: "Couldn't check for updates. Try again later.",
+	auto: "LockedIn checks when it starts and once a day.",
+} as const;
+
+export const UPDATE_RULES = {
+	downloadPage: "https://github.com/Jiven-Chana/lockedin-companion/releases/latest",
+} as const;
+
+/**
+ * A lecture's slides, one page at a time (v4.0, V-107): the words on the
+ * viewer. `realPage` is whether the unit kept its PDF: "page" for a real
+ * page, "slide" for slide text.
+ */
+export const SLIDES_COPY = {
+	previous: "Previous",
+	next: "Next",
+	ideas: "Ideas",
+	ideasLabel: "The ideas in this lecture, and the pages each is on",
+	word: (realPage: boolean) => (realPage ? "Page" : "Slide"),
+	of: (last: number) => `of ${last}`,
+	goTo: (realPage: boolean) => (realPage ? "Go to page" : "Go to slide"),
+	/** "pages 43–46", "page 48", "slides 3–4": `ranges` is the pages in words, `count` how many there are. */
+	pages: (ranges: string, count: number, realPage: boolean) => `${realPage ? "page" : "slide"}${count > 1 ? "s" : ""} ${ranges}`,
+	/** An idea the map puts on no page of this unit. */
+	noPage: "no page given",
+	none: "No slides yet for this lecture.",
+	noIdeas: "The ideas appear here once the concept map is drawn.",
 } as const;
 
 /**
@@ -952,6 +1058,9 @@ export const MATERIALS_COPY = {
 	/** Several files, one request each (v3.1): how far through, and which were not added. */
 	reading: (done: number, of: number) => (of > 1 ? `Reading file ${Math.min(done + 1, of)} of ${of}…` : "Reading your material…"),
 	couldNotRead: (failed: readonly { name: string; error: string }[]) => `Not added: ${failed.map((f) => f.error).join("; ")}`,
+	/** A file past the limit is named before it is sent (v4.0): the server could only say "Internal error" for one it could not even read in. */
+	tooBig: (name: string) => `${name} is over 25 MB`,
+	tooBigUnnamed: "That file is over 25 MB",
 	/** Was "Week 1: …", which invited typing a week label on its own. */
 	pastePlaceholder: "Paste your notes here",
 } as const;

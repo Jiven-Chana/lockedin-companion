@@ -463,7 +463,7 @@ export interface SetupModuleLine {
 	/** Units whose study pack is still being written, and those whose pack is written. */
 	preparing: number;
 	ready: number;
-	list: { id: string; title: string; week: number }[];
+	list: { id: string; title: string; week: number; weeks: number[] }[];
 }
 export interface SetupWeek {
 	energy: EnergyTime[];
@@ -475,8 +475,23 @@ export interface SetupWeek {
 	/** "Your week only has room for …", when the total doesn't fit. */
 	message: string | null;
 }
-/** Where setup ends: the student's own first unit, to learn. Null with no slides yet. */
-export interface SetupEnd { lectureId: string; module: string; title: string }
+/** Why a unit is the one setup suggests (v4.0): it is in its module's current week, or it is the earliest there is. */
+export type SetupWhy = "this-week" | "earliest";
+/**
+ * Where setup ends (v4.0, V-107): a suggested unit, said with its module and
+ * its weeks so it is clear which one is meant, why it is suggested, and
+ * every other unit with material, by module, for "Pick something else".
+ * Null with no slides yet. Nothing starts until the student chooses.
+ */
+export interface SetupEnd {
+	lectureId: string;
+	module: string;
+	moduleName: string;
+	title: string;
+	weeks: number[];
+	why: SetupWhy;
+	others: { code: string; name: string; units: { id: string; title: string; weeks: number[] }[] }[];
+}
 export interface SetupView {
 	/** False until the timetable step has made the profile. */
 	started: boolean;
@@ -501,9 +516,11 @@ export interface Lecture {
 	/** Module code: "HCI". */
 	module: string;
 	title: string;
-	/** Teaching week; 0 = not known (a unit from material with no week on it). */
+	/** Teaching week; 0 = not known (a unit from material with no week on it). For a unit with several weeks, the first of them: what it is ordered by. */
 	week: number;
-	/** The last week a unit covers, when it covers more than one (v3.1.1): "Weeks 7 to 9". Absent for one week. */
+	/** Every week a unit is taught in (v4.0): sorted, no repeats, not always next to each other. Absent on a timetabled lecture and on a unit saved before v4.0; read it with `unitWeeks`. */
+	weeks?: number[];
+	/** v3.1.1 only: the last week of a range. Read as its weeks by `unitWeeks`, and never written since v4.0. */
 	weekTo?: number;
 	/** Course order within the module, for the roadmap (INT-01-e). */
 	order: number;

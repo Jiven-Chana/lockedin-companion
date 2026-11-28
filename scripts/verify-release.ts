@@ -8,28 +8,27 @@
  * reads (release list via the workflow's read-only token, update feeds
  * downloaded by the workflow's own gh steps).
  *
- * Every expected file name below was verified against the INSTALLED
- * builder (app-builder-lib 26.15.3) — these are the artifacts it actually
- * emits for this repo's electron-builder.yml, not pattern guesses:
+ * LockedIn (v4.0) ships four downloads and changed this gate's expectations
+ * to match (the engine shipped three, with a signed Mac and a .deb):
  *
- *   mac (dmg + zip, arm64; no user artifactName there):
- *     dmg    LearnHarness-<v>-arm64.dmg       + .blockmap (createBlockmap)
- *     zip    LearnHarness-<v>-arm64-mac.zip   + .blockmap (createBlockmap;
- *            Squirrel.Mac updates from the ZIP — it IS the updater payload)
- *     feed   latest-mac.yml — files[0] is the ZIP (writeUpdateInfoFiles
- *            sorts zip first) and the legacy top-level path/sha512 point
- *            at it.
+ *   mac, once for arm64 and once for x64, each built on its own machine
+ *   (artifactName "${productName}-${version}-mac-${arch}.${ext}"):
+ *     dmg    LockedIn-<v>-mac-<arch>.dmg      what a student downloads
+ *     zip    LockedIn-<v>-mac-<arch>.zip      what LockedIn's own Mac updater
+ *            downloads (electron/mac-updater.cjs; no Developer ID, so
+ *            Squirrel.Mac cannot install)
+ *     feed   latest-mac-<arch>.json { version, file, sha256, size }, written
+ *            by scripts/mac-update-manifest.mjs for that ZIP
+ *     The workflow uploads exactly these three per architecture with `gh`;
+ *     the builder's own latest-mac.yml and blockmaps are not uploaded (two
+ *     jobs would overwrite each other's latest-mac.yml).
  *   win (nsis x64; artifactName "${productName}-${version}-${arch}-setup.${ext}"):
- *     exe    LearnHarness-<v>-x64-setup.exe   + .blockmap (createBlockmap)
+ *     exe    LockedIn-<v>-x64-setup.exe       + .blockmap (createBlockmap)
  *     feed   latest.yml — a single file entry, the exe.
- *   linux (AppImage + deb, x64; artifactName "${productName}-${version}-${arch}.${ext}"
- *            is user-forced at the linux level, so it overrides BOTH targets'
- *            default name formats, and ${arch} expands per target ext:
- *            x64→x86_64 for AppImage, x64→amd64 for deb):
- *     image  LearnHarness-<v>-x86_64.AppImage (no blockmap in 26.15.3)
- *     deb    LearnHarness-<v>-amd64.deb       (no blockmap)
- *     feed   latest-linux.yml — the AppImage and deb entries merged by
- *            writeUpdateInfoFiles (order not deterministic; checked as a set).
+ *   linux (AppImage x64; artifactName "${productName}-${version}-${arch}.${ext}",
+ *            where ${arch} expands to x86_64 for an AppImage):
+ *     image  LockedIn-<v>-x86_64.AppImage     (no blockmap)
+ *     feed   latest-linux.yml — a single file entry, the AppImage.
  *
  * GitHub asset names equal these file names (all are already "safe" GitHub
  * names, so electron-publish uploads under the plain name) and every yml
@@ -87,12 +86,16 @@ export type DraftSelection =
 	| { ok: true; release: ReleaseRecord; warnings: string[] }
 	| Failures;
 
+export const MAC_ARCHES = ["arm64", "x64"] as const;
+export type MacArch = (typeof MAC_ARCHES)[number];
+export type MacAssets = { dmg: string; zip: string; feed: string };
+
 /** The full expected asset inventory for one version (11 files). */
 export type ExpectedAssets = {
 	version: string;
-	mac: { dmg: string; zip: string; feed: string };
+	mac: Record<MacArch, MacAssets>;
 	win: { exe: string; feed: string };
-	linux: { appImage: string; deb: string; feed: string };
+	linux: { appImage: string; feed: string };
 	/** Every asset name the draft must hold, and no others. */
 	files: string[];
 };
@@ -105,7 +108,7 @@ type Issues = Issue[];
 // ---------------------------------------------------------------------------
 
 /** Verified product name spelled into every artifact (electron-builder.yml productName). */
-const PRODUCT_NAME = "LearnHarness";
+const PRODUCT_NAME = "LockedIn";
 
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 
@@ -116,32 +119,40 @@ export function checkVersion(version: unknown): { ok: true; version: string } | 
 	return { ok: true, version };
 }
 
-/** The exact asset set the installed builder emits for this repo's config. */
+/** The exact asset set the release workflow uploads for this repo's config. */
 export function expectedAssets(version: string): ExpectedAssets {
-	const mac = {
-		dmg: `${PRODUCT_NAME}-${version}-arm64.dmg`,
-		zip: `${PRODUCT_NAME}-${version}-arm64-mac.zip`,
-		feed: "latest-mac.yml",
-	};
+	const macFor = (arch: MacArch): MacAssets => ({
+		dmg: `${PRODUCT_NAME}-${version}-mac-${arch}.dmg`,
+		zip: `${PRODUCT_NAME}-${version}-mac-${arch}.zip`,
+		feed: `latest-mac-${arch}.json`,
+	});
+	const mac = { arm64: macFor("arm64"), x64: macFor("x64") };
 	const win = {
 		exe: `${PRODUCT_NAME}-${version}-x64-setup.exe`,
 		feed: "latest.yml",
 	};
 	const linux = {
 		appImage: `${PRODUCT_NAME}-${version}-x86_64.AppImage`,
-		deb: `${PRODUCT_NAME}-${version}-amd64.deb`,
 		feed: "latest-linux.yml",
 	};
-	// Sidecar differential-update blockmaps: emitted for dmg, mac zip and
-	// NSIS exe (createBlockmap); AppImage/deb have none in app-builder-lib 26.15.3.
-	const blockmaps = [mac.dmg, mac.zip, win.exe].map((name) => `${name}.blockmap`);
 	return {
 		version,
 		mac,
 		win,
 		linux,
-		files: [mac.dmg, mac.zip, win.exe, linux.appImage, linux.deb, ...blockmaps, mac.feed, win.feed, linux.feed],
+		files: [
+			...MAC_ARCHES.flatMap((arch) => [mac[arch].dmg, mac[arch].zip]),
+			win.exe, linux.appImage,
+			// The one differential-update blockmap: the NSIS installer's.
+			`${win.exe}.blockmap`,
+			...MAC_ARCHES.map((arch) => mac[arch].feed), win.feed, linux.feed,
+		],
 	};
+}
+
+/** Every feed the gate reads from the draft, in the order it reports them. */
+export function feedFiles(expected: ExpectedAssets): string[] {
+	return [...MAC_ARCHES.map((arch) => expected.mac[arch].feed), expected.win.feed, expected.linux.feed];
 }
 
 // ---------------------------------------------------------------------------
@@ -269,8 +280,11 @@ export function verifyConfigAssumptions(config: unknown, pkg: unknown): { ok: tr
 		JSON.stringify(actual) === JSON.stringify(expected);
 	if (!isPlainObject(config.mac)) bad("mac section missing");
 	else {
-		if (config.mac.artifactName != null) bad("mac.artifactName set — expected names no longer hold");
-		if (!sameTargets(config.mac.target, [{ target: "dmg", arch: ["arm64"] }, { target: "zip", arch: ["arm64"] }])) {
+		if (config.mac.artifactName !== "${productName}-${version}-mac-${arch}.${ext}") {
+			bad(`mac.artifactName changed (${JSON.stringify(config.mac.artifactName)}) — expected names no longer hold`);
+		}
+		// The architecture is given on the command line, one machine each.
+		if (JSON.stringify(config.mac.target) !== JSON.stringify(["dmg", "zip"])) {
 			bad(`mac.target changed (${JSON.stringify(config.mac.target)}) — expected names no longer hold`);
 		}
 	}
@@ -288,7 +302,7 @@ export function verifyConfigAssumptions(config: unknown, pkg: unknown): { ok: tr
 		if (config.linux.artifactName !== "${productName}-${version}-${arch}.${ext}") {
 			bad(`linux.artifactName changed (${JSON.stringify(config.linux.artifactName)}) — expected names no longer hold`);
 		}
-		if (!sameTargets(config.linux.target, [{ target: "AppImage", arch: ["x64"] }, { target: "deb", arch: ["x64"] }])) {
+		if (!sameTargets(config.linux.target, [{ target: "AppImage", arch: ["x64"] }])) {
 			bad(`linux.target changed (${JSON.stringify(config.linux.target)}) — expected names no longer hold`);
 		}
 	}
@@ -340,11 +354,53 @@ type FeedExpectation = {
 };
 
 export function feedExpectations(expected: ExpectedAssets): FeedExpectation[] {
+	// macOS has no electron-updater feed: see verifyMacManifests.
 	return [
-		{ file: expected.mac.feed, urls: [expected.mac.zip, expected.mac.dmg], first: expected.mac.zip },
 		{ file: expected.win.feed, urls: [expected.win.exe] },
-		{ file: expected.linux.feed, urls: [expected.linux.appImage, expected.linux.deb] },
+		{ file: expected.linux.feed, urls: [expected.linux.appImage] },
 	];
+}
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/**
+ * LockedIn's own Mac update manifests (latest-mac-<arch>.json): each must be
+ * for this version, name exactly that architecture's uploaded ZIP by its
+ * bare file name, and carry its real size and a SHA-256. The updater in the
+ * app refuses anything else, so a wrong manifest would strand every Mac.
+ */
+export function verifyMacManifests(files: Record<string, string>, release: ReleaseRecord, expected: ExpectedAssets): Issues {
+	const errors: Issues = [];
+	const byName = new Map(release.assets.map((asset) => [asset.name, asset]));
+	for (const arch of MAC_ARCHES) {
+		const { feed, zip } = expected.mac[arch];
+		const content = files[feed];
+		if (content == null) {
+			errors.push(`${feed}: not downloaded (or empty) — cannot verify the update feed`);
+			continue;
+		}
+		let info: unknown;
+		try {
+			info = JSON.parse(content);
+		} catch (error) {
+			errors.push(`${feed}: does not parse as JSON (${String(error)})`);
+			continue;
+		}
+		if (!isPlainObject(info)) {
+			errors.push(`${feed}: top level is not an object`);
+			continue;
+		}
+		if (info.version !== expected.version) errors.push(`${feed}: version is ${JSON.stringify(info.version)}, expected "${expected.version}"`);
+		if (!isPlainAssetName(info.file)) errors.push(`${feed}: file is not a bare asset name (${JSON.stringify(info.file)}) — traversal or untrusted origin`);
+		else if (info.file !== zip) errors.push(`${feed}: file is "${info.file}" but must be "${zip}"`);
+		if (typeof info.sha256 !== "string" || !SHA256_HEX.test(info.sha256)) errors.push(`${feed}: sha256 is not a hex SHA-256 digest`);
+		if (typeof info.size !== "number" || !Number.isInteger(info.size) || info.size <= 0) errors.push(`${feed}: size must be a positive integer`);
+		else {
+			const asset = byName.get(zip);
+			if (asset != null && asset.size !== info.size) errors.push(`${feed}: "${zip}" size ${info.size} ≠ release asset size ${asset.size}`);
+		}
+	}
+	return errors;
 }
 
 /** An updater reference must be a bare file name: no directories, no
@@ -364,7 +420,7 @@ export function verifyMetadataFiles(
 	release: ReleaseRecord,
 	expected: ExpectedAssets,
 ): { ok: true } | { ok: false; errors: Issues } {
-	const errors: Issues = [];
+	const errors: Issues = verifyMacManifests(files, release, expected);
 	const byName = new Map(release.assets.map((asset) => [asset.name, asset]));
 	const expectations = feedExpectations(expected);
 
@@ -590,7 +646,7 @@ function main(argv: string[]): number {
 	const assets = verifyAssets(selection.release, expected);
 	if (!assets.ok) errors.push(...assets.errors);
 	const files: Record<string, string> = {};
-	for (const name of [expected.mac.feed, expected.win.feed, expected.linux.feed]) {
+	for (const name of feedFiles(expected)) {
 		try {
 			files[name] = fs.readFileSync(path.join(metadataDir, name), "utf8");
 		} catch {
@@ -602,7 +658,7 @@ function main(argv: string[]): number {
 	if (errors.length > 0) return fail(errors);
 	const present = expected.files.filter((name) => selection.release.assets.some((asset) => asset.name === name));
 	console.log(`assets: ${present.length}/${expected.files.length} expected files present, non-zero size, and "uploaded"`);
-	console.log(`feeds: ${expected.mac.feed}, ${expected.win.feed}, ${expected.linux.feed} parse, carry version ${start.version}, and reference only uploaded assets by exact name`);
+	console.log(`feeds: ${feedFiles(expected).join(", ")} parse, carry version ${start.version}, and reference only uploaded assets by exact name`);
 	console.log(`OK: draft for ${start.tag} is complete and consistent — ready for the owner to review and publish.`);
 	return 0;
 }

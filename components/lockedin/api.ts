@@ -25,6 +25,25 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
 	return data as T;
 }
 
+/**
+ * The desktop app's own ChatGPT sign-in (v4.0). In the app students download,
+ * the shell signs in, not the server: it opens the browser and keeps the
+ * account. Null in a browser, where the server does it.
+ */
+export function shellChatGPT() {
+	if (typeof window === "undefined" || !window.lh?.chatgpt || window.lh.subscriptionTransport === "web") return null;
+	return window.lh.chatgpt;
+}
+
+/** Ask the desktop shell first, when there is one. `shell` in the answer says it was asked. */
+async function shellControl(op: "login" | "cancel" | "logout" | "consent", enabled?: boolean): Promise<{ shell: boolean; error?: string }> {
+	const shell = shellChatGPT();
+	if (!shell) return { shell: false };
+	const now = op === "logout" ? await shell.status() : null;
+	const after = op === "login" ? await shell.login() : op === "cancel" ? await shell.cancel() : op === "consent" ? await shell.consent(enabled === true) : now?.activeId ? await shell.logout(now.activeId) : now;
+	return { shell: true, ...(after?.error ? { error: after.error } : {}) };
+}
+
 /** The pairing panel: the QR code, the 6-digit code an iPhone's app asks for (null when the relay can't be reached), and the short address. */
 export type PhonePairing = PhoneStatus & { url: string; qrSvg: string; code: string | null; codeExpiresAt: string | null; address: string };
 export interface PhoneStatus { paired: boolean; relay: string; phoneSeenAt?: string | null; pushReady?: boolean; uploadedAt?: string | null; holds: string; reachable?: boolean }
@@ -60,7 +79,9 @@ export interface LearnSheet {
 export interface ChatTurnData { say: string; chips?: string[]; done?: boolean; draft?: Record<string, unknown>; fallback?: boolean }
 export interface CheckinData { started: number; minutes: number; text: string; target: number | null; nextWeek: string; roomMinutes: number; feelings: Record<string, string> }
 export interface PackData { meta: PackMeta | null; explainers: Explainer[]; questions: number; running: boolean }
-export interface CourseModule { code: string; name: string; weekOneStart?: string; readingWeeks?: number[]; share?: "less" | "more"; week: number | null; reading: boolean; units: LectureWithStatus[] }
+export interface CourseModule { code: string; name: string; weekOneStart?: string; readingWeeks?: number[]; share?: "less" | "more"; week: number | null; reading: boolean; weekCount: number; units: LectureWithStatus[] }
+/** A module's weeks sheet (v4.0): its units made from material, how many week columns, and which is this week. */
+export interface ModuleWeeks { code: string; name: string; columns: number; thisWeek: number | null; units: { id: string; title: string; weeks: number[] }[] }
 export interface MaterialProposal {
 	uploadId: string;
 	/** Files in the request that could not be read, by name (v3.1). The others are in `files`. */
@@ -257,8 +278,9 @@ export const lockedIn = {
 	cancelPack: (id: string) => api<PackData>(`/lectures/${encodeURIComponent(id)}/pack`, { method: "DELETE" }),
 	// v0.1 course material and module weeks (F-104, V-18)
 	course: () => api<CourseModule[]>("/course"),
-	/** A unit's week, or the range of weeks it covers (v3.1.1). */
-	setUnitWeek: (lectureId: string, week: number, weekTo?: number) => api<Lecture>(`/lectures/${encodeURIComponent(lectureId)}/week`, { method: "PUT", body: { week, ...(weekTo && weekTo > week ? { weekTo } : {}) } }),
+	/** A module's weeks sheet (v4.0): read it, and save every row at once. */
+	moduleWeeks: (code: string) => api<ModuleWeeks>(`/modules/${encodeURIComponent(code)}/weeks`),
+	setModuleWeeks: (code: string, units: { id: string; weeks: number[] }[]) => api<ModuleWeeks>(`/modules/${encodeURIComponent(code)}/weeks`, { method: "PUT", body: { units } }),
 	setModuleWeek: (code: string, body: { week: number | null; readingWeeks?: number[]; inReadingWeek?: boolean }) => api<CourseModule>(`/modules/${encodeURIComponent(code)}`, { method: "PUT", body }),
 	proposeMaterials: (code: string, form: FormData) => api<MaterialProposal>(`/modules/${encodeURIComponent(code)}/materials`, { raw: form }),
 	saveMaterials: (code: string, body: { uploadId: string; units: { file: number; title: string; week: number; pages: [number, number] }[] }) => api<{ units: Lecture[] }>(`/modules/${encodeURIComponent(code)}/materials`, { method: "PUT", body }),
@@ -285,12 +307,21 @@ export const lockedIn = {
 	firstTaste: () => api<FirstTaste & { sessionId: string }>("/onboarding/first-taste", { method: "POST" }),
 	ai: {
 		status: () => api<AiFullStatus>("/ai"),
-		chatgpt: (op: "login" | "cancel" | "logout" | "consent", enabled?: boolean) => api<{ browserAction?: string; error?: string; status: AiFullStatus }>("/ai/chatgpt", { body: { op, ...(enabled !== undefined ? { enabled } : {}) } }),
+		/** In the desktop app the shell is asked first and opens the browser itself (`shell: true`, no `browserAction`); the server then does LockedIn's own bookkeeping. */
+		chatgpt: async (op: "login" | "cancel" | "logout" | "consent", enabled?: boolean) => {
+			const asked = await shellControl(op, enabled);
+			const r = await api<{ browserAction?: string; error?: string; status: AiFullStatus }>("/ai/chatgpt", { body: { op, ...(enabled !== undefined ? { enabled } : {}) } });
+			return { ...r, shell: asked.shell, ...(asked.error ? { error: asked.error } : {}) };
+		},
 		key: (provider: KeyProvider, key: string) => api<AiFullStatus>("/ai/key", { body: { provider, key } }),
 		setModels: (slots: SlotChoices) => api<AiFullStatus>("/ai/models", { method: "PUT", body: slots }),
 		chooseForMe: (provider?: string) => api<AiFullStatus & { missing: string[]; saved: boolean }>("/ai/models/auto", { body: provider ? { provider } : {} }),
 		voice: (key: string | null) => api<AiFullStatus>("/ai/voice", { body: { key } }),
-		disconnect: (provider: string) => api<AiFullStatus>(`/ai?provider=${encodeURIComponent(provider)}`, { method: "DELETE" }),
+		/** Signing out of ChatGPT in the desktop app is the shell's to do first; then the server clears what used it. */
+		disconnect: async (provider: string) => {
+			if (provider === "chatgpt") await shellControl("logout");
+			return api<AiFullStatus>(`/ai?provider=${encodeURIComponent(provider)}`, { method: "DELETE" });
+		},
 	},
 	demo: {
 		state: () => api<DemoState>("/demo/state"),

@@ -84,7 +84,8 @@ describe("the stage of learning is always named", () => {
 	for (const [name, input, stage] of cases) it(name, () => assert.equal(learnStage(input), stage));
 
 	it("the words are in one place, and a guess and a check say what happens to the answer", () => {
-		assert.deepEqual(LEARN_COPY.stages, { level: "Find your level", plan: "Plan", guess: "Guess", learn: "Learn", check: "Check" });
+		// Jiven, 28 Nov: "Probe predict learn check is the wording we want." v3.1.1 had said "Find your level" and "Guess" (V-113).
+		assert.deepEqual(LEARN_COPY.stages, { level: "Probe", plan: "Plan", guess: "Predict", learn: "Learn", check: "Check" });
 		assert.match(LEARN_COPY.stageNote.guess, /nothing is marked/);
 		assert.match(LEARN_COPY.stageNote.check, /your tutor marks/);
 		assert.match(LEARN_COPY.stageNote.level, /nothing is marked/);

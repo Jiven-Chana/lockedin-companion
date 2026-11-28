@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useState } from "react";
-import { MATERIALS_COPY, MATERIALS_RULES, PACK_COPY, WEEK_COPY, eachFile } from "@/src/core";
+import { MATERIALS_COPY, MATERIALS_RULES, PACK_COPY, WEEK_COPY, distinctTitle, eachFile, type Lecture } from "@/src/core";
 import { ApiError, lockedIn, type MaterialProposal } from "./api";
 import { MicButton, useMic } from "./mic";
 
@@ -16,9 +16,8 @@ import { MicButton, useMic } from "./mic";
 /** `upload`: which request the file went in. Each file travels by itself (v3.1), so each has its own held upload. */
 interface Row { upload: string; file: number; title: string; week: number; pages: [number, number]; keep: boolean; short: boolean }
 
-const WEEKS = Array.from({ length: 20 }, (_, i) => i + 1);
-
-export function MaterialUpload({ code, name, onSaved, onClose }: { code: string; name: string; onSaved: (n: number) => void; onClose: () => void }) {
+/** `weekCount`: how many weeks the module's sheet shows (v4.0); the list offers the same, never a fixed 20. `onSaved` is given the units made, so a unit left with no week can open the sheet. */
+export function MaterialUpload({ code, name, weekCount, onSaved, onClose }: { code: string; name: string; weekCount: number; onSaved: (units: Lecture[]) => void; onClose: () => void }) {
 	const [files, setFiles] = useState<File[]>([]);
 	const [text, setText] = useState("");
 	const mic = useMic(useCallback((t: string) => setText((x) => (x ? `${x.trimEnd()} ${t}` : t)), []), "paste");
@@ -35,8 +34,8 @@ export function MaterialUpload({ code, name, onSaved, onClose }: { code: string;
 		setError(null);
 		setNotAdded([]);
 		// One request a file (v3.1): the total size never matters, and a file that cannot be read is named while the others are kept.
-		const parts: { name: string; fill: (form: FormData) => void }[] = [
-			...files.map((f) => ({ name: f.name, fill: (form: FormData) => form.append("file", f) })),
+		const parts: { name: string; size?: number; fill: (form: FormData) => void }[] = [
+			...files.map((f) => ({ name: f.name, size: f.size, fill: (form: FormData) => form.append("file", f) })),
 			...(text.trim() ? [{ name: `${name} notes`, fill: (form: FormData) => { form.append("text", text); form.append("name", `${name} notes`); } }] : []),
 		];
 		const r = await eachFile(parts, (part, i) => {
@@ -51,9 +50,13 @@ export function MaterialUpload({ code, name, onSaved, onClose }: { code: string;
 		setNotAdded(failed);
 		if (r.done.length === 0) return setError(failed.length ? MATERIALS_COPY.couldNotRead(failed) : "Couldn't read those files.");
 		setProposals(r.done);
+		// Each file was read by itself, so two of them can still share a name: told apart here as they will be when saved (V-109).
+		const taken: string[] = [];
 		setRows(r.done.flatMap((p) => p.files.flatMap((f) => f.units.map((u) => {
 			const short = u.chars < MATERIALS_RULES.minUnitChars;
-			return { upload: p.uploadId, file: f.file, title: u.title, week: u.week, pages: u.pages, keep: !short, short };
+			const title = distinctTitle(u.title, { taken, week: u.week, file: f.name });
+			taken.push(title);
+			return { upload: p.uploadId, file: f.file, title, week: u.week, pages: u.pages, keep: !short, short };
 		}))));
 	}
 
@@ -62,10 +65,10 @@ export function MaterialUpload({ code, name, onSaved, onClose }: { code: string;
 		setBusy("saving");
 		setError(null);
 		try {
-			let saved = 0;
+			const saved: Lecture[] = [];
 			for (const p of proposals) {
 				const units = rows.filter((r) => r.upload === p.uploadId && r.keep && !r.short && r.title.trim()).map(({ keep: _k, short: _s, upload: _u, ...r }) => ({ ...r, title: r.title.trim() }));
-				if (units.length) saved += (await lockedIn.saveMaterials(code, { uploadId: p.uploadId, units })).units.length;
+				if (units.length) saved.push(...(await lockedIn.saveMaterials(code, { uploadId: p.uploadId, units })).units);
 			}
 			onSaved(saved);
 		} catch (e) {
@@ -111,6 +114,7 @@ export function MaterialUpload({ code, name, onSaved, onClose }: { code: string;
 	}
 
 	const kept = rows.filter((r) => r.keep && !r.short).length;
+	const weeks = Array.from({ length: Math.max(weekCount, ...rows.map((r) => r.week)) }, (_, i) => i + 1);
 	return (
 		<div className="li-card li-stack" style={{ gap: 14 }}>
 			<div className="li-row"><b style={{ flexGrow: 1 }}>Check the units for {name}</b><button type="button" className="li-btn" onClick={onClose} disabled={busy !== null}>Cancel</button></div>
@@ -131,7 +135,7 @@ export function MaterialUpload({ code, name, onSaved, onClose }: { code: string;
 								<input className="li-input" style={{ flex: "1 1 240px" }} value={r.title} onChange={(e) => set(i, { title: e.target.value })} aria-label="Unit title" />
 								<select className="li-input" style={{ width: "auto" }} value={r.week} onChange={(e) => set(i, { week: Number(e.target.value) })} aria-label="Week">
 									<option value={0}>{WEEK_COPY.notSet}</option>
-									{WEEKS.map((w) => <option key={w} value={w}>{WEEK_COPY.week(w)}</option>)}
+									{weeks.map((w) => <option key={w} value={w}>{WEEK_COPY.week(w)}</option>)}
 								</select>
 								<span className="li-small li-muted">{r.pages[0] === r.pages[1] ? `p. ${r.pages[0]}` : `pp. ${r.pages[0]}–${r.pages[1]}`}</span>
 								{r.short ? <span className="li-small" role="note" style={{ flexBasis: "100%" }}>{PACK_COPY.tooShort}</span> : null}

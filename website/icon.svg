@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- LockedIn's app icon (v4.0): the three blocks of the logo (components/lockedin/icons.tsx, Logo) on the ink of the
+     app's own bar. Colours are src/core/companion/look.ts (ink, tangerine, lime, rose); tests/companion-desktop.test.ts
+     fails if they drift. The square is inset as macOS expects (824 of 1024, corners 186); Windows and Linux use the
+     same drawing. After a change: node scripts/make-icons.mjs -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+	<rect x="100" y="100" width="824" height="824" rx="186" fill="#1F1B2D"/>
+	<rect x="291" y="291" width="195" height="195" rx="58.5" fill="#FF9248"/>
+	<rect x="291" y="538" width="195" height="195" rx="58.5" fill="#D0E84E"/>
+	<rect x="538" y="538" width="195" height="195" rx="58.5" fill="#FF94BC"/>
+</svg>

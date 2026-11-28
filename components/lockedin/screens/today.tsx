@@ -7,6 +7,7 @@ import { AI_COPY, HANDOFF_COPY, PLAN_COPY, PRACTISE_COPY, SESSION_BUDGETS, SESSI
 import { lockedIn } from "../api";
 import { fmtDay, fmtTime, useData, useLocalFlag, usePoll } from "../hooks";
 import { Icon, ModuleMark, StatusTag } from "../icons";
+import { UpdateNotice } from "../update";
 import { Tint, useLockedIn } from "../root";
 import { PageHead } from "../shell";
 
@@ -95,6 +96,8 @@ export function TodayScreen() {
 				<PageHead eyebrow={now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} icon={<Icon.today />} title={greeting(now)} clock />
 				<Link href="/app/me#look" className="li-btn"><Icon.palette />Make it yours</Link>
 			</div>
+			{/* A new version, when one is ready or out (v4.0): one click. Nothing in a browser. */}
+			<UpdateNotice />
 			{ai.data && !ai.data.ready ? (
 				<div className="li-note li-row" role="status" style={{ gap: 12 }}>
 					<span style={{ flexGrow: 1 }}>{ai.data.blocker && ai.data.provider ? ai.data.blocker : AI_COPY.fallback}</span>

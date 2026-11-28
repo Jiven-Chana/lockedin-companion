@@ -3,6 +3,9 @@
  * which is what the teacher cites as "(Slide n)" (plan §7.5, INT-01-g).
  */
 
+import { studyOrder } from "./map-layout.ts";
+import { SLIDES_COPY } from "./policy.ts";
+
 export interface SlidePage {
 	number: number;
 	kind: "text" | "image-only" | "empty";
@@ -125,6 +128,53 @@ export function slidePosition(numbers: readonly number[], wanted: number | null 
 export function slidePositionLabel(pos: SlidePosition, realPage: boolean): string {
 	const word = realPage ? "Page" : "Slide";
 	return pos.number === null ? `${word}s` : `${word} ${pos.number} of ${pos.last}`;
+}
+
+/** Pages in words: a run is its two ends ("43–46"), pages apart are listed ("48, 57–59"). */
+export function pageRanges(numbers: readonly number[]): string {
+	const sorted = [...new Set(numbers)].sort((a, b) => a - b);
+	const runs: string[] = [];
+	for (let i = 0; i < sorted.length; i++) {
+		let j = i;
+		while (sorted[j + 1] === sorted[j]! + 1) j++;
+		runs.push(j > i ? `${sorted[i]}–${sorted[j]}` : String(sorted[i]));
+		i = j;
+	}
+	return runs.join(", ");
+}
+
+/** An idea's pages as the viewer says them: "pages 43–46", "page 48", "slides 3–4", or that the map gives it none. */
+export function pagesLabel(numbers: readonly number[], realPage: boolean): string {
+	const count = new Set(numbers).size;
+	return count === 0 ? SLIDES_COPY.noPage : SLIDES_COPY.pages(pageRanges(numbers), count, realPage);
+}
+
+/** "Go to page": the page asked for, or the nearest one the unit has (the earlier of two equally near). Null for no number, or no pages. */
+export function nearestSlide(numbers: readonly number[], wanted: number): number | null {
+	if (!Number.isFinite(wanted) || numbers.length === 0) return null;
+	return [...new Set(numbers)].sort((a, b) => a - b).reduce((best, n) => (Math.abs(n - wanted) < Math.abs(best - wanted) ? n : best));
+}
+
+/** One idea beside the slides viewer: its pages in this unit, and the one a tap on it opens. */
+export interface ViewerIdea { id: string; title: string; pages: number[]; first: number | null }
+
+/**
+ * The lecture's ideas as the slides viewer lists them (v4.0): in the map's
+ * order (an idea after everything it builds on), each with the pages it is
+ * taught on that this unit has. An idea the map puts on no page is still
+ * listed; it has nowhere to jump to.
+ */
+export function viewerIdeas(nodes: readonly { id: string; title: string; slides: readonly number[] }[], edges: readonly { from: string; to: string }[], pages: readonly number[]): ViewerIdea[] {
+	const has = new Set(pages);
+	return studyOrder(nodes, edges).map((n) => {
+		const mine = [...new Set(n.slides)].filter((s) => has.has(s)).sort((a, b) => a - b);
+		return { id: n.id, title: n.title, pages: mine, first: mine[0] ?? null };
+	});
+}
+
+/** The ideas taught on the page on screen: the ones the viewer marks. */
+export function ideasOnPage(ideas: readonly ViewerIdea[], page: number | null): string[] {
+	return page === null ? [] : ideas.filter((i) => i.pages.includes(page)).map((i) => i.id);
 }
 
 export const estimateSlideTokens = (text: string): number => Math.ceil(text.length / 4);

@@ -108,6 +108,19 @@ describe("several files at once", () => {
 		assert.deepEqual(r.done, ["A.PDF", "C.MD"]);
 		assert.deepEqual(r.failed, [{ name: "b.docx", error: "b.docx: add PDF, Markdown, text or a web page" }]);
 	});
+	it("a file over 25 MB is named and never sent, and the others still go (v4.0)", async () => {
+		// Jiven's first run of the desktop app, 28 Nov: an HCI deck over the limit came back as "Not added: Internal error".
+		const sent: string[] = [];
+		const r = await eachFile([{ name: "small.pdf", size: 1000 }, { name: "The Human in HCI.pdf", size: 27 * 1024 * 1024 }, { name: "notes.md", size: 10 }], async (f) => { sent.push(f.name); return f.name; });
+		assert.deepEqual(sent, ["small.pdf", "notes.md"]);
+		assert.deepEqual(r.failed, [{ name: "The Human in HCI.pdf", error: "The Human in HCI.pdf is over 25 MB" }]);
+		assert.equal(MATERIALS_COPY.couldNotRead(r.failed), "Not added: The Human in HCI.pdf is over 25 MB");
+	});
+	it("a body the server cannot read in says so, not \"Internal error\"", async () => {
+		const { readUploads } = await import("../src/server/companion/http.ts");
+		const cut = new Request("http://127.0.0.1/api/companion/modules/NC/materials/quick", { method: "POST", headers: { "content-type": "multipart/form-data; boundary=x" }, body: "--x\r\ncontent-disposition: form-data; name=\"file\"; filename=\"big.pdf\"\r\n\r\n%PDF cut short" });
+		await assert.rejects(readUploads(cut), /That file is over 25 MB/);
+	});
 	it("says which could not be read", () => {
 		assert.equal(MATERIALS_COPY.couldNotRead([{ name: "b.docx", error: "b.docx: wrong kind" }]), "Not added: b.docx: wrong kind");
 		assert.match(MATERIALS_COPY.couldNotRead([{ name: "a", error: "a is empty" }, { name: "b", error: "b is over 25 MB" }]), /^Not added: a is empty; b is over 25 MB$/);
@@ -200,23 +213,11 @@ describe("a lecture's own page takes the same kinds of file", () => {
 /**
  * v3.1.1. Jiven, 28 Nov: "when I go to set week, the user doesnt have the
  * oppurtunity to set multiple weeks for 1 material and multiple materials in
- * one week." A unit's week could be set only while it was unset, and only to
- * one week.
+ * one week." v3.1.1 answered with a range on each unit; v4.0 replaced that
+ * with one sheet per module (tests/companion-weeks.test.ts). What is kept
+ * here is that the older request for one unit still does what it did.
  */
-describe("a unit's weeks", () => {
-	it("a unit covering several weeks says so", () => {
-		assert.equal(weekLabel(7), "Week 7");
-		assert.equal(weekLabel(7, 9), "Weeks 7 to 9");
-		assert.equal(weekLabel(7, 7), "Week 7");
-		assert.equal(weekLabel(0), "Week not set");
-		assert.equal(weekLabel(0, 9), "Week not set");
-	});
-	it("it belongs to every week it covers", () => {
-		assert.deepEqual([6, 7, 8, 9, 10].map((w) => coversWeek({ week: 7, weekTo: 9 }, w)), [false, true, true, true, false]);
-		assert.deepEqual([6, 7, 8].map((w) => coversWeek({ week: 7 }, w)), [false, true, false]);
-		assert.equal(coversWeek({ week: 0 }, 0), false, "a unit with no week belongs to none");
-	});
-
+describe("a unit's weeks, asked for one unit at a time", () => {
 	const two = async () => {
 		const { svc, store } = await setup();
 		const a = await svc.proposeMaterials("NC", [{ name: "gans.pdf", bytes: pdf("GANs", "Training") }]);
@@ -224,12 +225,20 @@ describe("a unit's weeks", () => {
 		const save = (r: typeof a) => svc.saveMaterials("NC", { uploadId: r.uploadId, units: r.files[0]!.units.map((u) => ({ file: 0, title: u.title, week: u.week, pages: u.pages })) }).units[0]!.id;
 		return { svc, store, first: save(a), second: save(b) };
 	};
+	it("a unit covering several weeks belongs to each of them", () => {
+		assert.equal(weekLabel(7), "Week 7");
+		assert.equal(weekLabel(0), "Week not set");
+		assert.deepEqual([6, 7, 8, 9, 10].map((w) => coversWeek({ week: 7, weekTo: 9 }, w)), [false, true, true, true, false]);
+		assert.deepEqual([6, 7, 8].map((w) => coversWeek({ week: 7 }, w)), [false, true, false]);
+		assert.equal(coversWeek({ week: 0 }, 0), false, "a unit with no week belongs to none");
+	});
 	it("one unit can be given a range of weeks, and changed again afterwards", async () => {
 		const { svc, first } = await two();
-		assert.deepEqual([svc.setUnitWeek(first, { week: 7, weekTo: 9 }).week, svc.setUnitWeek(first, { week: 7, weekTo: 9 }).weekTo], [7, 9]);
+		const ranged = svc.setUnitWeek(first, { week: 7, weekTo: 9 });
+		assert.deepEqual([ranged.week, ranged.weeks], [7, [7, 8, 9]]);
 		const again = svc.setUnitWeek(first, { week: 8 });
-		assert.deepEqual([again.week, again.weekTo], [8, undefined], "back to one week: the range is gone");
-		assert.equal(svc.setUnitWeek(first, { week: 5, weekTo: 5 }).weekTo, undefined);
+		assert.deepEqual([again.week, again.weeks], [8, [8]], "back to one week");
+		assert.deepEqual(svc.setUnitWeek(first, { week: 5, weekTo: 5 }).weeks, [5]);
 	});
 	it("two units can share a week", async () => {
 		const { svc, first, second } = await two();
@@ -244,9 +253,8 @@ describe("a unit's weeks", () => {
 		assert.throws(() => svc.setUnitWeek(first, { week: 9, weekTo: 60 }), /1 to 52/);
 		assert.throws(() => svc.setUnitWeek(first, { week: 0 }), /1 to 52/);
 	});
-	it("the Library lets the week be changed on any unit, not only while it is unset", () => {
+	it("the Library lets the weeks be changed on any unit made from material, not only while they are unset", () => {
 		const src = fs.readFileSync(path.join(ROOT, "components", "lockedin", "screens", "library.tsx"), "utf-8");
-		assert.ok(/<SetWeek [^>]*week=\{l\.week\}/.test(src), "the week control is given the unit's own week");
-		assert.ok(!/l\.week > 0 \|\| l\.start \? weekLabel/.test(src), "it is no longer shown only when the week is missing");
+		assert.ok(/l\.start \? weekLabel\(l\.week\) : <WeeksChip /.test(src), "every unit without a timetabled time has the button");
 	});
 });

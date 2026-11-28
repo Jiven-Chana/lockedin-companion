@@ -45,6 +45,7 @@ const r = {
 	demoScenario: await import("../app/api/companion/demo/scenario/route.ts"),
 	demoFire: await import("../app/api/companion/demo/fire/route.ts"),
 	demoParticipant: await import("../app/api/companion/demo/participant/route.ts"),
+	moduleWeeks: await import("../app/api/companion/modules/[code]/weeks/route.ts"),
 };
 
 const URL_BASE = "http://localhost:3000/api/companion";
@@ -149,6 +150,15 @@ describe("companion HTTP routes", () => {
 		const archiveDir = path.join(TMP, "companion", "archive");
 		const archived = fs.readFileSync(path.join(archiveDir, fs.readdirSync(archiveDir)[0]!), "utf-8");
 		for (const type of ["hint", "show_me", "keep_going", "session_stopped", "answer"]) assert.match(archived, new RegExp(`"type":"${type}"`), type);
+	});
+
+	it("a module's weeks sheet is read and saved (v4.0)", async () => {
+		const sheet = await json(r.moduleWeeks.GET(req("GET"), ctx({ code: "HCI" })));
+		assert.deepEqual([sheet.code, sheet.columns >= 11, sheet.units], ["HCI", true, []], "the sample's lectures are timetabled, so they are not rows");
+		assert.deepEqual((await json(r.moduleWeeks.PUT(req("PUT", { units: [] }), ctx({ code: "HCI" })))).units, []);
+		await json(r.moduleWeeks.PUT(req("PUT", { units: [{ id: "hci-w3-personas", weeks: [3] }] }), ctx({ code: "HCI" })), 400);
+		await json(r.moduleWeeks.PUT(req("PUT", {}), ctx({ code: "HCI" })), 400);
+		await json(r.moduleWeeks.GET(req("GET"), ctx({ code: "NOPE" })), 404);
 	});
 
 	it("facilitator routes are off unless COMPANION_DEMO=1; uploads are for everyone (F-104)", async () => {

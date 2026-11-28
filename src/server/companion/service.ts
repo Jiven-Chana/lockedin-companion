@@ -50,7 +50,7 @@ import { scheduleWeek, type NudgeQuestion } from "../../core/companion/nudges.ts
 import { FEELINGS, lastWeekSummary, proposeTarget, type Feeling } from "../../core/companion/checkin.ts";
 import { validateRoutine } from "../../core/companion/routine.ts";
 import type { Generate } from "./generate.ts";
-import { attachmentBlock, attachmentKind, checkProposal, coversWeek, currentWeek, imageMime, unitTooShort, weekOneStartFor, type ProposedUnit } from "../../core/companion/units.ts";
+import { attachmentBlock, attachmentKind, checkProposal, cleanWeeks, coversWeek, currentWeek, distinctTitle, gridWeeks, imageMime, unitTooShort, unitWeeks, weekOneStartFor, type ProposedUnit } from "../../core/companion/units.ts";
 import { lecturesWithStatus, phoneToday, roadmap, searchLectures, tryNowLecture, weekSummary, welcomeBack } from "../../core/companion/progress.ts";
 import { assembleSlidesMarkdown, parseSlideRefs, parseSlides, slideTitles, type SlidePage } from "../../core/companion/slides.ts";
 import { nodeStatuses, splitNodeLabel, starterMap, type MapEvidence, type MapNode } from "../../core/companion/concept-map.ts";
@@ -539,7 +539,7 @@ export class CompanionService {
 				units: list.length,
 				preparing: list.filter((u) => this.packs?.isRunning(u.id) || ["queued", "generating"].includes(this.packs?.status(u.id)?.state ?? "")).length,
 				ready: list.filter((u) => this.packs?.status(u.id)?.state === "ready").length,
-				list: list.map((u) => ({ id: u.id, title: u.title, week: u.week })),
+				list: list.map((u) => ({ id: u.id, title: u.title, week: u.week, weeks: unitWeeks(u) })),
 			};
 		});
 		return {
@@ -756,14 +756,24 @@ export class CompanionService {
 		return this.setup();
 	}
 
-	/** Where setup ends: the first unit in keep-up order, from the student's own slides. */
+	/**
+	 * Where setup ends (v4.0, V-107): the first unit in keep-up order, from the
+	 * student's own slides, as a suggestion with its module, its weeks and why;
+	 * and every other unit with material, by module, to pick from instead.
+	 */
 	private setupEnd(): SetupEnd | null {
 		const profile = this.store.profile();
 		if (!profile) return null;
 		const units = lecturesWithStatus(this.store.state()).filter((l) => l.hasMaterials && l.kind !== "event");
 		const first = pacedUnits({ modules: profile.modules, units, now: this.now(), blocks: 1 })[0]?.lectureId ?? profile.modules.flatMap((m) => this.learnUnits(m.code))[0]?.id;
 		const unit = first ? this.lectureById(first) : undefined;
-		return unit ? { lectureId: unit.id, module: unit.module, title: unit.title } : null;
+		if (!unit) return null;
+		const mod = profile.modules.find((m) => m.code === unit.module);
+		const week = mod ? currentWeek(mod, this.now()).week : null;
+		const others = profile.modules
+			.map((m) => ({ code: m.code, name: m.name, units: this.learnUnits(m.code).filter((u) => u.id !== unit.id).map((u) => ({ id: u.id, title: u.title, weeks: unitWeeks(u) })) }))
+			.filter((m) => m.units.length > 0);
+		return { lectureId: unit.id, module: unit.module, moduleName: mod?.name ?? unit.module, title: unit.title, weeks: unitWeeks(unit), why: week !== null && coversWeek(unit, week) ? "this-week" : "earliest", others };
 	}
 
 	/** The end of setup, reached once. Later steps left for "Later" stay where they always were: Me, the Library, Week. */
@@ -803,6 +813,8 @@ export class CompanionService {
 		return profile.modules.map((m) => ({
 			...m,
 			...currentWeek(m, now),
+			// How many weeks this module's sheet and week pickers show (v4.0): never a fixed 20.
+			weekCount: gridWeeks({ units: this.weekRows(m.code), timetableWeeks: this.timetableWeeks(m.code) }),
 			units: all.filter((l) => l.module === m.code && (l.hasMaterials || !isTimed(l))).sort((a, b) => (a.week || 99) - (b.week || 99) || a.order - b.order),
 		}));
 	}
@@ -811,14 +823,22 @@ export class CompanionService {
 	async proposeMaterials(code: string, files: UploadedFile[]) {
 		const mod = this.requireModule(code);
 		const r = await this.courseMaterials.propose(mod, files);
+		// A name that would repeat one in the module is told apart here (V-109), so the list to check shows the names that will be saved.
+		const taken = this.unitTitles(code);
+		for (const f of r.files) for (const u of f.units) taken.push((u.title = distinctTitle(u.title, { taken, module: mod.name, week: u.week, file: f.name })));
 		this.log("materials_uploaded", { module: code, uploadId: r.uploadId, files: r.files.map((f) => ({ kind: f.kind, pages: f.pageCount, noText: f.noText.length })) });
 		this.log("materials_proposed", { module: code, uploadId: r.uploadId, files: r.files.map((f) => ({ units: f.units.length, weeks: f.units.map((u) => u.week), via: f.via })) });
 		return r;
 	}
 
+	/** The names a new unit in this module must be told apart from (V-109): the units already made from the student's material. A timetabled lecture's title is the calendar's and is not one of them. */
+	private unitTitles(code: string): string[] {
+		return this.store.lectures().filter((l) => l.module === code && !isTimed(l)).map((l) => l.title);
+	}
+
 	/** Save the confirmed units: each becomes a course unit with only its pages as slides. */
 	saveMaterials(code: string, body: unknown) {
-		this.requireModule(code);
+		const mod = this.requireModule(code);
 		const b = (body ?? {}) as { uploadId?: unknown; units?: unknown };
 		if (typeof b.uploadId !== "string") throw badRequest("uploadId is required");
 		if (!Array.isArray(b.units) || b.units.length === 0) throw badRequest("keep at least one unit");
@@ -841,7 +861,11 @@ export class CompanionService {
 		let order = Math.max(0, ...all.filter((l) => l.module === code).map((l) => l.order));
 		const created: Lecture[] = [];
 		const firstPdfDir = new Map<number, string>();
+		// Files checked together were each proposed alone, so two of them can still share a name here: told apart again (V-109).
+		const taken = this.unitTitles(code);
 		for (const c of chosen) {
+			c.unit.title = distinctTitle(c.unit.title, { taken, module: mod.name, week: c.unit.week, file: c.file.name });
+			taken.push(c.unit.title);
 			const id = this.unitId(code, c.unit.title, all.concat(created));
 			const md = CourseMaterials.unitMarkdown(c.file.pages, c.unit.pages, c.unit.title);
 			const pdf = c.file.kind === "pdf" ? pending.pdf(c.fileIndex) : null;
@@ -852,7 +876,7 @@ export class CompanionService {
 				if (first) linkOrCopy(path.join(first, "slides.pdf"), path.join(dir, "slides.pdf"));
 				else firstPdfDir.set(c.fileIndex, dir);
 			}
-			created.push({ id, module: code, title: c.unit.title, week: c.unit.week, order: ++order, kind: "lecture", hasMaterials: true, source: { file: c.file.name, pages: c.unit.pages } });
+			created.push({ id, module: code, title: c.unit.title, week: c.unit.week, ...(c.unit.week > 0 ? { weeks: [c.unit.week] } : {}), order: ++order, kind: "lecture", hasMaterials: true, source: { file: c.file.name, pages: c.unit.pages } });
 		}
 		// The student's own material has arrived: the sample timetable gives way to it (V-26).
 		const profile = this.requireProfile();
@@ -940,21 +964,86 @@ export class CompanionService {
 		return updated;
 	}
 
-	/** "Set week" on a course unit whose material didn't say (V-25). Body: { week: 1–52 }. */
+	/** Write a unit's weeks: the set, `week` as its first for ordering, and no v3.1.1 range. Logged when it changed. */
+	private writeUnitWeeks(unit: Lecture, weeks: number[]): Lecture {
+		const before = unitWeeks(unit);
+		const updated = this.store.updateLecture(unit.id, ({ weekTo: _range, weeks: _was, ...l }) => ({ ...l, week: weeks[0] ?? 0, ...(weeks.length ? { weeks } : {}) }))!;
+		if (before.join() !== weeks.join()) this.log("unit_week_set", { lectureId: unit.id, module: unit.module, from: unit.week, to: weeks[0] ?? 0, weeks });
+		return updated;
+	}
+
+	/**
+	 * One unit's weeks. Body: { weeks: [1–52…] }, or as before v4.0 { week,
+	 * weekTo? }, which is stored as each week of the range. The screens set
+	 * weeks a module at a time (setModuleWeeks); this stays for one unit.
+	 */
 	setUnitWeek(lectureId: string, body: unknown): Lecture {
 		assertSafeId(lectureId, "lecture id");
 		const unit = this.store.lectures().find((l) => l.id === lectureId);
 		if (!unit) throw notFound("lecture");
 		if (isTimed(unit)) throw badRequest("a timetabled lecture's week comes from your calendar");
-		const { week, weekTo } = (body ?? {}) as { week?: unknown; weekTo?: unknown };
+		const b = (body ?? {}) as { week?: unknown; weekTo?: unknown; weeks?: unknown };
+		if (b.weeks !== undefined) {
+			const weeks = cleanWeeks(b.weeks);
+			if (!weeks) throw badRequest("weeks must be week numbers, 1 to 52");
+			return this.writeUnitWeeks(unit, weeks);
+		}
+		const { week, weekTo } = b;
 		if (!Number.isInteger(week) || (week as number) < 1 || (week as number) > 52) throw badRequest("week must be 1 to 52");
-		// A unit may cover a range of weeks (v3.1.1): "Weeks 7 to 9". The same week again, or none, is one week.
 		if (weekTo !== undefined && weekTo !== null && (!Number.isInteger(weekTo) || (weekTo as number) < 1 || (weekTo as number) > 52)) throw badRequest("the last week must be 1 to 52");
 		if (typeof weekTo === "number" && weekTo < (week as number)) throw badRequest("the last week can't be before the first");
-		const to = typeof weekTo === "number" && weekTo > (week as number) ? weekTo : undefined;
-		const updated = this.store.updateLecture(lectureId, ({ weekTo: _was, ...l }) => ({ ...l, week: week as number, ...(to ? { weekTo: to } : {}) }))!;
-		this.log("unit_week_set", { lectureId, module: unit.module, from: unit.week, to: week, ...(to ? { weekTo: to } : {}) });
-		return updated;
+		return this.writeUnitWeeks(unit, unitWeeks({ week: week as number, ...(typeof weekTo === "number" ? { weekTo } : {}) }));
+	}
+
+	/** A module's units made from material, in course order: the rows of its weeks sheet. */
+	private weekRows(code: string): Lecture[] {
+		return this.store.lectures().filter((l) => l.module === code && !isTimed(l)).sort((a, b) => (a.week || 99) - (b.week || 99) || a.order - b.order);
+	}
+
+	/** How many teaching weeks the timetable counts for a module: the highest week any of its timetabled lectures has. */
+	private timetableWeeks(code: string): number {
+		return Math.max(0, ...this.store.lectures().filter((l) => l.module === code && isTimed(l)).map((l) => l.week));
+	}
+
+	/**
+	 * A module's weeks sheet (v4.0, V-107): a row for each unit made from
+	 * material, the term's weeks as columns, and which column is this week
+	 * when the module's week is known. Timetabled lectures keep the week the
+	 * calendar gives them and are not rows.
+	 */
+	moduleWeeks(code: string) {
+		const mod = this.requireModule(code);
+		const rows = this.weekRows(code);
+		const { week, reading } = currentWeek(mod, this.now());
+		return {
+			code: mod.code,
+			name: mod.name,
+			columns: gridWeeks({ units: rows, timetableWeeks: this.timetableWeeks(code) }),
+			thisWeek: reading ? null : week,
+			units: rows.map((u) => ({ id: u.id, title: u.title, weeks: unitWeeks(u) })),
+		};
+	}
+
+	/**
+	 * Save a module's weeks sheet. Body: { units: [{ id, weeks: [1–52…] }] }.
+	 * Every row is checked before any is written; a row that is not sent is
+	 * left as it was, and an empty row puts the unit back to "Week not set".
+	 */
+	setModuleWeeks(code: string, body: unknown) {
+		const mod = this.requireModule(code);
+		const given = (body as { units?: unknown } | null)?.units;
+		if (!Array.isArray(given)) throw badRequest("units must be a list of { id, weeks }");
+		const rows = new Map(this.weekRows(code).map((u) => [u.id, u]));
+		const changes = given.map((raw) => {
+			const r = (raw ?? {}) as { id?: unknown; weeks?: unknown };
+			const unit = typeof r.id === "string" ? rows.get(r.id) : undefined;
+			if (!unit) throw badRequest(`each row must be a unit of ${mod.name} made from your material`);
+			const weeks = cleanWeeks(r.weeks);
+			if (!weeks) throw badRequest(`${unit.title}: weeks must be week numbers, 1 to 52`);
+			return { unit, weeks };
+		});
+		for (const c of changes) this.writeUnitWeeks(c.unit, c.weeks);
+		return this.moduleWeeks(code);
 	}
 
 	/** "This is week N" and reading weeks for one module (spec §5.5). */

@@ -32,3 +32,44 @@ Modifications made for LockedIn (from 14 November 2026):
 - v1.0: scripts/build-server.mjs removes runs/, tests/, docs/ and relay/
   from the server payload and refuses one that still holds participant data
   (tests/desktop-payload.test.ts covers it).
+- v4.0, the desktop app (docs/companion/v4.0-plan.md Part 2):
+  - electron/main.cjs: the app's name is "LockedIn" (so its data folder is
+    its own and not the upstream app's); on macOS the updater is LockedIn's
+    own, electron/mac-updater.cjs (new), because the engine's installs only
+    into an app signed with an Apple Developer ID; a copy that cannot be
+    replaced is reported to the screens as "blocked".
+  - electron-builder.yml: LockedIn's name, id (com.lockedin.companion),
+    microphone sentence, update feed (this repository's releases) and
+    artifact names; macOS for either architecture, ad-hoc signed, not
+    notarized, hardened runtime off; Linux as an AppImage only; the flat
+    icon on every system.
+  - build/: the icon is LockedIn's logo (icon-flat.svg, icon.icns, icon.ico,
+    icon.png); the layered macOS icon (icon.icon) is removed.
+    scripts/make-icons.mjs also writes icon.icns.
+  - package.json: version 4.0.0, desktopName lockedin.desktop, and
+    desktop:dist without the upstream author's Apple team.
+  - scripts/smoke-server.mjs asks for /app: "/" answers with a redirect.
+  - scripts/mac-update-manifest.mjs (new) writes the file the Mac updater
+    reads.
+  - src/server/desktop-access.ts: the refusal names LockedIn's window.
+  - tests/desktop-platform.test.ts: the packaging tests follow the new
+    targets.
+  - .github/workflows/release.yml (new): the engine's release workflow at
+    cb25c8e, changed for LockedIn's four systems, with no signing and no
+    notarization; macOS uploads its own three files per architecture.
+  - scripts/verify-release.ts and tests/verify-release.test.ts: the release
+    check expects LockedIn's eleven files and reads the two Mac manifests.
+  - tests/automatic-updates.test.ts and tests/plugin-document-proxy.test.ts:
+    the updater fixture stands in for the Mac updater too; the refusal
+    wording follows desktop-access.ts.
+  - docs/desktop-release.md is rewritten as LockedIn's own runbook.
+  - v4.0, the name (DECISIONS V-112): what a student is shown says LockedIn.
+    electron/chatgpt.cjs (the name ChatGPT's sign-in page is asked under,
+    and the browser tab afterwards), electron/subscriptions.cjs,
+    src/agent/chatgpt-stream.ts (what the model is told its tools are),
+    src/agent/claude-code/launch.ts, src/core/plugins.ts,
+    src/server/claude-code.ts, src/server/desktop-access.ts and
+    src/server/web-subscription-http.ts (messages), and
+    tests/chatgpt-auth.test.ts. electron-builder.yml sets the copyright
+    line, which keeps the engine's author credited. The engine's own name
+    stays in NOTICE, LICENSE, README and the credit in Me.

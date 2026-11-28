@@ -60,6 +60,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
 	}, [router, tick]);
 	usePoll(() => void tick(), 30_000, true);
 
+	// The desktop app's menu has "Check for Updates…" (v4.0): it checks, and brings up Me → Updates, where the answer shows.
+	useEffect(() => window.lh?.onOpenSettings?.(() => router.push("/app/me#updates")), [router]);
+
 	async function open(id: string) {
 		const r = await lockedIn.nudge(id, "open");
 		setBanner(null);

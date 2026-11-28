@@ -479,3 +479,142 @@ The plan, how the design was chosen from four, what was built and what was measu
 
 ### Checked, not checked, still missing
 See sections 6 and 7 of the plan. In short: tests, six window sizes, and four real-AI calls (the tutor wrote a stepped picture at the first attempt; a unit's explainers went from 0 of 8 to 8 of 8 drawn by LockedIn). Not checked: a gap written by the tutor inside Learn, dark mode and high contrast, the keyboard alone. Still missing: the two designs left out, and old explainers, which stay still pictures until a study pack is made again.
+
+## v4.0: the app students download (in progress, from 28 Nov 2026)
+
+The plan is [`v4.0-plan.md`](v4.0-plan.md); the decisions are [`DECISIONS.md`](DECISIONS.md) V-104 to V-109. This section is filled in a part at a time, as each is built.
+
+### Part 1, weeks (plan 5.1): built
+- **One sheet per module.** "Set weeks" on a module in the Library opens a sheet: a row for each unit made from the student's material, a column for each teaching week, a tick box in each cell, one Save. A unit can be ticked for several weeks, next to each other or not, and a week for several units. This week's column is marked once the module's week is set. The arrow keys move between boxes.
+- **11 weeks, not 20** (V-108). More columns only when the module's timetable runs longer or a unit is already in a later week; "One more week" adds one, up to 52.
+- **It opens by itself** after an upload that leaves a unit with no week: in setup's slides step and from "Add course material".
+- **The control on each unit is gone.** A unit's weeks are words on a button ("Weeks 2, 3", "Week not set") that opens its module's sheet, in the Library, on the unit's own page and in setup's list.
+- **A unit holds a set of weeks** (`weeks`), with `week` its first, for ordering. A range stored by v3.1.1 (`weekTo`) is read as each of its weeks and is not written again. "This week" in Learn, the Library's "this week" and the week plan all read the set.
+- **Names that tell units apart** (V-109). A new unit whose name would repeat one in its module, or only says the module, takes its week or its file's name.
+
+### How Part 1, weeks, was checked
+- 67 new tests (`tests/companion-weeks.test.ts`, one more in `companion-routes.test.ts`); 1,577 companion tests, the typecheck and the lint pass.
+- On an empty data folder, in Chrome, with Jiven's 14 files uploaded through setup's slides step and no AI connected: seven Neural Computation files came out as "Neural Computation, week 1" to "week 9" (and "Unsupervised Learning"), each in the week its file names; the sheet opened by itself for Randomness and Computation (five files with no week) and for Game Theory; ticks saved and showed on each unit.
+- On a copy of his trial folder (10 Game Theory chapters, 9 with no week): the sheet at ten window sizes from 735 x 600 to 1920 x 1000, with nothing cut or spilling. At 1470 x 750 it is 680 px tall and does not scroll; at 735 x 600 the list scrolls inside the sheet with the week numbers and unit names staying in view. Ticking with the mouse and the keyboard, "One more week", Save, and Escape without saving were each done in the browser and read back.
+- Found and fixed while checking: for the first fifth of a second the sheet was drawn far down the page, because a page moves what arrives on it; it is now drawn at the app's root.
+
+### Not checked for Part 1, weeks
+- A whole-module PDF split by the AI on a fresh folder (no AI was connected, so the 103-page notes stayed one unit); the split itself is unchanged.
+- Safari and Firefox; high contrast; a screen reader.
+- The first of several files with no week keeps the plain name ("3RC Computation", then "3RC Computation, 2TMs"): V-109 does not rename a unit already saved.
+
+### Part 1, the concept map (plan 5.2): built
+- **An idea not started is a solid block**: the card's fill, a solid outline, the hard shadow, with its "Not yet" tag. It was an empty dashed outline with no shadow, so on a fresh install, where every idea is "Not yet", the map read as a bare graph ("they are just DAGs now"). In since v3.0, and never seen because every check used data that already had answers.
+- **The "Not yet" tag is not dashed either**: on the map, in the map's legend and on a unit's row in the Library.
+- **Colour means progress only**: mint when secured, the mint bar when getting there, lilac to revisit. "Not yet" has none. Its shape and its word still say it.
+
+### How the concept map was checked
+- 8 new tests (`tests/companion-map-notyet.test.ts`) read the stylesheet: no rule gives a "Not yet" block or tag dashes, a see-through fill or no shadow.
+- The lecture page at ten window sizes, 735 x 600 to 1920 x 1000: nothing cut, spilling or overlapping.
+- In Chrome at 1470 x 750, light and dark: a fresh map from Jiven's trial folder (Neural Computation week 5, eight ideas, all "Not yet"), and a map with all four states. The four-state map was made on a copy of his data by answering practice questions through the app: one right and sure (secured), one right and half sure (getting there), one already to revisit, five not started. The computed style of each block was read back: a solid outline and a shadow in every state.
+
+### Not checked for the concept map
+- High contrast; Safari and Firefox.
+- In dark, a block's shadow is dark on a dark page, as it already was for the other three states.
+
+### Part 1, the Slides tab (plan 5.3): built
+- **A viewer, not a list.** A lecture's Slides tab shows one page, as large as the column allows, with Previous, Next, the left and right arrow keys, and a box to go to a page. A number the unit does not have goes to the nearest page it has. It was a row to open for every page: 120 rows for a 120-page deck.
+- **The lecture's ideas are the way round it.** Beside the page, the ideas in the map's order (an idea after everything it builds on), each with its pages ("pages 43–46", "pages 48, 52–53"). A tap jumps to the first of them; the idea whose pages hold the page on screen is marked, and two ideas on one page are both marked. On a window under 900 px wide the ideas sit above the page in a short list that scrolls.
+- **A slide link anywhere on the lecture's page opens the viewer at that page**: the map's "Open slide", an explainer's slide references, an idea to revisit.
+- **Two choices made while building, for Jiven to confirm:**
+  - The controls sit **above** the page and stay in view while it scrolls; the sketch he approved drew them beneath. A page of A4 notes at full width is about 1,300 px tall, so controls beneath it would be off the screen.
+  - **Opening the Slides tab moves the tabs to the top of the window**, so the page is in view. Without it the lecture's heading and buttons leave room for a strip of the page.
+
+### How the Slides tab was checked
+- 32 new tests (`tests/companion-slides-viewer.test.ts`): page ranges in words, go to a page, the ideas in map order and which is marked, and that the lecture page has the viewer and no row per page. 1,617 companion tests, the typecheck and the lint pass.
+- In Chrome on a copy of Jiven's trial folder, on his 120-page Neural Computation deck: Next, the arrow keys, a jump by idea (page 43, "Biological Neurons" marked), "go to 9999" (page 120), the arrow keys with the cursor in the box (the page does not turn), "go to 48", and "Open slide 16" from the concept map (the Slides tab opens at page 16). Each was read back from the screen.
+- At 1470 x 750 the tabs, the controls and the whole of a slide are in view at once (the slide ends 8 px above the window's edge). Ten window sizes, 735 x 600 to 1920 x 1000: no sideways scroll, nothing cut.
+- A unit of A4 notes (Randomness and Computation, 11 pages), and in dark a unit whose pages run 18 to 38 (Game Theory): "go to 99" lands on 38, and the marked idea is brought into view in the list.
+- A unit with no PDF (a Markdown file of four sections, added for the check): the viewer says "Slide 3 of 4" and shows the slide's text.
+
+### Not checked for the Slides tab
+- Safari and Firefox; high contrast; a screen reader.
+- A deck whose map has no page references: every idea would read "no page given" and could not be tapped.
+
+### Part 1, the end of setup (plan 5.4): built
+- **"What would you like to do first?"** with three choices that look the same: the unit LockedIn suggests, "Pick something else", and "Not now". Setup used to end on one large "Learn: <unit>" for a unit LockedIn picked, with a small "Go to Today" under it.
+- **The suggestion says which unit it is**: its module and its weeks above its name ("Neural Computation · Week 1"), and one line of why: "Suggested: it is the earliest you have.", or "it is this week's" once the module's week is known.
+- **"Pick something else"** lists every other unit with slides, by module, each with its weeks. Choosing one starts Learn on it. It is offered only when there is something else.
+- **"Not now"** goes to Today. Nothing starts until one of the three is chosen.
+
+### How the end of setup was checked
+- 9 new tests in `tests/companion-setup.test.ts`: what the suggestion carries, why it is suggested, what the list holds, units with the same name told apart by their weeks, and that Learn starts only from a tap. 1,626 companion tests, the typecheck and the lint pass.
+- In Chrome on an empty data folder set up with Jiven's own files (13 of them, then four on a second folder for the light theme), walked through setup's steps to the last screen. Before any tap, no request to start anything had been made. The three choices measure the same style and type size, and sit inside the card at ten window sizes, 735 x 600 to 1920 x 1000, in light and dark; the card ends at 516 px, so it fits the shortest window. "Pick something else" listed the other 12 units under their three modules; picking "Neural Computation, week 3" asked to start Learn on that unit; Back returned to the three choices; "Not now" opened Today.
+
+### Not checked for the end of setup
+- **Learn actually starting from this screen.** No AI was connected in the check (it would spend Jiven's ChatGPT usage), so the request was seen leaving with the right unit and the app answered "Learn needs your AI connected". A real install is signed in at step 1.
+- The suggestion reading "it is this week's" on screen (covered by a test, not seen in the browser); Safari and Firefox; a screen reader.
+
+### Part 2, the desktop app: sign-in, the window, the icon, and one-click updates (plan 6.2 to 6.4, 8.1 to 8.3)
+
+Built after Jiven tried Part 1 on 28 Nov and said: "Main concern rn is to just get the desktop app working and have updates work with one click then we can iterate on the rest later."
+
+- **ChatGPT sign-in works in the app.** In the desktop app the shell signs in, not the server. LockedIn's server now asks the shell for the status, and the sign-in screen asks the shell to sign in, cancel and sign out. Before, setup's first step said "ChatGPT sign-in isn't available in this build yet" with the button and Next both off.
+- **It is LockedIn**: its name, its id (`com.lockedin.companion`, V-110), its data folder (`~/Library/Application Support/LockedIn`, not the engine's), and its icon, the three blocks of the logo, on every system.
+- **The window**: LockedIn's bars are what it is dragged by, and on a Mac they leave room for the three window buttons, which used to sit on the logo.
+- **A disk image you drag to Applications**, for Apple Silicon and Intel, ad-hoc signed.
+- **One-click updates on a Mac** (V-111): LockedIn's own updater. Today shows "Version x is ready" with "Restart to update"; Me has an Updates part with the version, what the updater is doing and "Check now". Windows and Linux keep the engine's updater.
+- **A release workflow** (`.github/workflows/release.yml`) that builds the four installers into a draft release, and a runbook, `docs/desktop-release.md`.
+
+### How Part 2 was checked
+- 163 new tests: sign-in through the shell (14), the app's identity, icon, window and workflow (25), the Mac updater's rules with a made-up release (49), the update wording (26), and the release check for LockedIn's eleven files (48, rewritten from the engine's). The full suite passes.
+- **A real packaged app on Jiven's Mac (Apple Silicon)**, started with its own data folder:
+  - setup's first step shows "Sign in with ChatGPT" with the button on; pressing it put the shell into "pending" and the screen said "Finish signing in on the ChatGPT page, then come back here"; Cancel returned it. **Signing in to the end was not done: it needs Jiven's account.**
+  - the app's own measurements: the bar is a drag region, the logo starts 92 px in, nothing is under the window buttons, and the tabs are still pressable, on Today and on a session screen.
+  - the engine's server check, which failed in the rehearsal, passes.
+- **A real update.** Version 4.0.0-rc.1 was installed in a folder and pointed at a feed on the same Mac holding 4.0.0-rc.2. It found the update, downloaded 193 MB, checked it, and showed "Version 4.0.0-rc.2 is ready. Restart to update" on Today and in Me. One press: within five seconds the app in that folder was 4.0.0-rc.2, its signature verified, the old process was gone and the new one was running. With no release published (today's real state) the updater says nothing and logs no error.
+
+### Not checked for Part 2
+- **Signing in with ChatGPT to the end, and a Learn session in the packaged app.**
+- **Intel Mac, Windows and Linux**: nothing has been built or run on them. The release workflow has never run; `macos-15-intel` is the runner label assumed for Intel.
+- The window's room for the system buttons on Windows and Linux (written as the engine's own pages do it; not seen).
+- An update from a real published release, and an update on quit without pressing the button (the updater's tests cover the second).
+- A copy run from the disk image or from Downloads saying it cannot update itself (tests only).
+- "Open Anyway" on a downloaded copy; the microphone prompt.
+
+### Not built yet in Part 2 and after
+- The switch to turn automatic checks off (they are on; the engine's setting exists and is honoured).
+- The phone relay's address built in (7.1), dictation without a key (7.2), the download website (8.4).
+
+### Found by Jiven in the first installed build, and fixed (28 Nov, evening)
+- **"I clicked stop then went into the progress tab… and clicked milestones. Then it's frozen."** The milestones panel's Close button sits in the top 68 px of the window, which the desktop build had made the strip the window is dragged by. A drag region takes every click inside it, even through something drawn over it, so Close did nothing. Every layer drawn over the page (side panels, the weeks sheet, an enlarged picture, notifications, the Week tab's options) is now marked as not for dragging, and a test fails if a new such layer is added without it. Checked in the packaged app by reading the regions (the panel and its Close are "no-drag"); **a real click on Close in the packaged app was not made by me** and is Jiven's to confirm.
+- **A file over 25 MB came back as "Not added: Internal error".** It is now named before it is sent ("… is over 25 MB") and the other files still go.
+- **Confirmed by his run, from the app's own record:** ChatGPT sign-in works in the installed app under the name LockedIn; setup finished with 31 units from his own files, including the weeks sheet for two modules; a Learn session prepared in 5 seconds and showed its first question.
+
+### Part 3, the phone in the downloaded app (plan 7.1): built
+Jiven, 28 Nov: "The whole point is we have a 2 part system between phone and laptop." The downloaded app had no phone: the relay's address was only ever read from a developer's `.env.local`, so Me said "The phone relay isn't set up on this laptop".
+
+- **The relay's address is built into the downloaded app** (`RELAY_RULES.productionUrl`, V-106). A developer's checkout and the tests still use only `COMPANION_RELAY_URL`, so no test reaches the real relay; `COMPANION_RELAY_URL=off` turns the phone off.
+- **The rule for the relay from now on** is written in `relay/README.md` and `API.md`: an existing route never changes its meaning, because installed copies of several versions use it at once.
+- No change to the relay itself, so no deploy.
+
+**Checked** in the packaged app with its own data folder: setup now has its phone step, and "Get questions on your phone" in Me drew the QR code and a six-digit code from the relay. **Not checked:** pairing a real phone with a downloaded copy, and a notification arriving on it (Jiven's to do with rc.4).
+
+### Part 5, the download website (plan 8.4): built as a draft, not live
+Jiven, 28 Nov: "we need to showcase the features, have it be real interactive and in the theme of the app with nice visualisations and straight forward to get to the download button for whatever device you are on."
+
+- **`website/`**: plain files, no framework. Its colours are written from the app's colour system by `website/scripts/look.ts`, in light and dark; a test fails if they drift.
+- **The download first.** One button for the visitor's own system (Mac, Windows or Linux), in the first screen at every window size, with its version and size and the other three under "Other systems". A Mac cannot say which chip it has, so the page offers Apple Silicon with the Intel download one press away; a Chromium browser that can say is believed. A phone is told LockedIn is for a computer.
+- **The two parts, first** (added the same evening, on Jiven's word: "The whole point is we have a 2 part system between phone and laptop. Getting started and 'Learning'."): "Getting started · on your phone" and "Learning · on your laptop", then a section for each.
+- **A phone you can tap**, in the phone app's own words: a question after a lecture (answer, keep going or save the rest), a study block (start it, say where you are, or move it), and a round of practice. A test fails if the site's words and the phone app's drift apart.
+- **The Learn loop in its four words** (Jiven, 28 Nov: "Probe predict learn check is the wording we want. The cycle isnt shown in the website too."): the third laptop piece takes one idea through Probe, Predict, Learn, Check, with the stage named across the top. The app's Learn bar says the same four words now (V-113): it had said "Find your level" and "Guess".
+- **Five working pieces of the laptop app**: a concept map whose blocks change with how a question went; a question with the calm wrong answer and the four "how sure" taps; a picture that builds up after a guess; a week whose study blocks move with when you have energy and how many hours; a score against the steady pace, with milestones.
+- **Installing on each system**, with the one step an unsigned app needs ("Open Anyway", "Run anyway") and a drawing of it; what stays on the laptop and what leaves; the version and what changed; the source and the licence; who made it.
+- **`website/build.mjs`** writes the latest *published* release into the page, so a visitor's browser asks GitHub nothing. With none published the button says "Coming soon".
+- **`.github/workflows/website.yml`** deploys to GitHub Pages on a change to the site and when a release is published.
+
+### How the website was checked
+- 30 tests (`tests/companion-website.test.ts`): which download ten kinds of visitor are offered, what the build writes for a release, a draft and no release, that the colours are the app's, and what the page must say.
+- In Chrome, built with a made-up release and with none: every control of the five demos pressed and its result read back; the download as a Mac, Windows, Linux and iPhone visitor; the install tabs by keyboard. Five window sizes from a phone (390 wide) to 1920, light and dark: no sideways scroll, nothing cut, and the download button in the first screen each time.
+
+### Not done for the website
+- **It is not live.** That needs this work on `main`, and Pages turned on once by Jiven (Settings, Pages, Source "GitHub Actions"). The deploy workflow has never run.
+- **The words are a draft for Jiven to approve** (the plan's open question 9.5). So are the example subject and the two numbers on the first screen.
+- The page loads the app's two typefaces from Google Fonts, which is a request to Google from the visitor's browser. Serving them from the site itself would avoid that.
+- Safari and Firefox; a screen reader; real photographs of the two system messages (they are drawings).
+

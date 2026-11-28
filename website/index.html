@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="theme-color" content="#1F1B2D" />
+	<title>LockedIn: a study companion that teaches from your own slides</title>
+	<meta name="description" content="LockedIn is a study companion in two parts: your phone gets you started when your lecture ends, and your laptop teaches you from your own slides with your own ChatGPT account. Free, for Mac, Windows and Linux." />
+	<link rel="icon" href="icon.svg" type="image/svg+xml" />
+	<!-- The two typefaces the app itself uses. The page reads in the system's own fonts until, or unless, they arrive. -->
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@700;800&display=swap" />
+	<link rel="stylesheet" href="styles.css" />
+	<!-- The latest published release, written in when the site is built (website/build.mjs). null = nothing published yet. -->
+	<script type="application/json" id="release">null</script>
+</head>
+<body>
+	<a class="skip" href="#download">Skip to the download</a>
+
+	<header class="bar">
+		<a class="brand" href="#top" aria-label="LockedIn, top of page">
+			<svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect class="mod-tangerine" x="3" y="3" width="15" height="15" rx="4.5" fill="var(--mod)" /><rect class="mod-lime" x="3" y="22" width="15" height="15" rx="4.5" fill="var(--mod)" /><rect class="mod-rose" x="22" y="22" width="15" height="15" rx="4.5" fill="var(--mod)" /></svg>
+			<span>LockedIn</span>
+		</a>
+		<nav aria-label="On this page">
+			<a href="#phone">Phone</a>
+			<a href="#laptop">Laptop</a>
+			<a href="#install">Install</a>
+			<a href="#privacy">Your data</a>
+		</nav>
+		<a class="btn bar-cta" href="#download" data-download-link>Download</a>
+	</header>
+
+	<main id="top">
+		<!-- ── the download, first ─────────────────────────────────────── -->
+		<section class="hero" id="download" aria-labelledby="hero-h">
+			<div class="hero-words">
+				<p class="eyebrow">A study companion for university</p>
+				<h1 id="hero-h">Learn what your lectures taught, from your own slides.</h1>
+				<p class="lead">Two parts. <b>Your phone gets you started:</b> one question when your lecture ends, at a moment you are free. <b>Your laptop is where you learn:</b> your slides become a map of ideas, and a tutor teaches you a step at a time with your own ChatGPT account. Free.</p>
+				<div class="download" data-download>
+					<a class="btn primary big" data-download-main href="#other">Download LockedIn</a>
+					<p class="small" data-download-note>Free. Mac, Windows and Linux.</p>
+				</div>
+				<details class="other" id="other">
+					<summary>Other systems</summary>
+					<ul data-download-all></ul>
+				</details>
+			</div>
+			<div class="hero-card mod-tangerine" aria-label="What Today looks like in the app">
+				<div class="panel">
+					<p class="eyebrow"><span class="mark" aria-hidden="true"></span>Neural Computation · try it now</p>
+					<p class="panel-title">Perceptrons</p>
+					<p>3 questions on your last lecture, about 3 minutes</p>
+					<a class="btn ink" href="#question">Try it <span aria-hidden="true">→</span></a>
+				</div>
+				<div class="hero-strip">
+					<div class="card stat"><b class="num">0</b><span>streaks, on purpose</span></div>
+					<div class="card stat"><b class="num">1</b><span>next thing to do</span></div>
+				</div>
+			</div>
+		</section>
+
+		<!-- ── the two parts ───────────────────────────────────────────── -->
+		<section class="two" id="two" aria-labelledby="two-h">
+			<div class="section-head">
+				<p class="eyebrow">How it works</p>
+				<h2 id="two-h">Two parts, one job each</h2>
+				<p class="lead">Most study apps wait for you to open them. Starting is the hard part, so LockedIn splits the work in two.</p>
+			</div>
+			<div class="two-grid">
+				<a class="card part mod-rose" href="#phone">
+					<span class="part-n">1</span>
+					<h3>Getting started <span class="quiet">· on your phone</span></h3>
+					<p>A question arrives when your lecture ends and you are free. A study block tells you its first step. Not a good moment? It moves, and nothing is ever "missed".</p>
+					<span class="link">Tap through it <span aria-hidden="true">↓</span></span>
+				</a>
+				<a class="card part mod-tangerine" href="#laptop">
+					<span class="part-n">2</span>
+					<h3>Learning <span class="quiet">· on your laptop</span></h3>
+					<p>Sit down and learn it properly. A tutor takes each idea from your own slides through four stages, <b>Probe, Predict, Learn, Check</b>, beside your map of ideas, your week and your progress.</p>
+					<span class="link">Try five pieces of it <span aria-hidden="true">↓</span></span>
+				</a>
+			</div>
+			<p class="small quiet">What you answer on your phone is on your laptop the next time you open it.</p>
+		</section>
+
+		<!-- ── part 1: the phone ───────────────────────────────────────── -->
+		<section id="phone" aria-labelledby="phone-h">
+			<div class="section-head">
+				<p class="eyebrow">Part 1 · on your phone</p>
+				<h2 id="phone-h">Getting started</h2>
+				<p class="lead">This is the phone app, working. Tap the notification, then anything on the screen.</p>
+			</div>
+			<article class="demo phone-demo" aria-label="The phone app">
+				<div class="demo-words">
+					<div class="tabs" role="group" aria-label="Which moment">
+						<button data-phone="lecture" aria-pressed="true">After a lecture</button>
+						<button data-phone="block" aria-pressed="false">A study block</button>
+						<button data-phone="practise" aria-pressed="false">A spare minute</button>
+					</div>
+					<h3 data-phone-title></h3>
+					<p data-phone-about></p>
+					<ul class="plain small quiet">
+						<li>No app store: you scan a code on your laptop's screen with your phone's camera.</li>
+						<li>You say where you are, if you want to. LockedIn never tracks your location.</li>
+						<li>Nothing is ever "overdue" or "missed". What you leave waits for your next free gap.</li>
+					</ul>
+					<button class="link small" data-phone-again>Start this one again</button>
+				</div>
+				<div class="demo-stage phone-stage">
+					<div class="phone" aria-live="polite"><div class="phone-notch" aria-hidden="true"></div><div class="phone-screen" data-phone-screen></div></div>
+				</div>
+			</article>
+		</section>
+
+		<!-- ── part 2: the laptop: the app's own pieces, working ───────── -->
+		<section id="laptop" aria-labelledby="try-h">
+			<div class="section-head" id="try">
+				<p class="eyebrow">Part 2 · on your laptop</p>
+				<h2 id="try-h">Learning</h2>
+				<p class="lead">Five pieces of the laptop app, cut down and working. The slides in them are an example: in LockedIn they are yours.</p>
+			</div>
+
+			<article class="demo" id="map" aria-labelledby="map-h">
+				<div class="demo-words">
+					<h3 id="map-h">1. Your slides become a map of ideas</h3>
+					<p>Each idea is a block, one row below what it builds on. Colour means one thing only: where you are with it.</p>
+					<p class="legend" aria-label="What the colours mean"><span class="tag solid">✓ Secured</span><span class="tag shaky">◐ Getting there</span><span class="tag revisit">↻ To revisit</span><span class="tag">○ Not yet</span></p>
+					<p class="small"><b>Pick an idea</b>, then say how a question on it went.</p>
+					<div class="row" role="group" aria-label="How the question went">
+						<button class="btn" data-map-set="solid" disabled>Right, and sure</button>
+						<button class="btn" data-map-set="shaky" disabled>Right, a quick answer</button>
+						<button class="btn" data-map-set="revisit" disabled>Missed, or unsure</button>
+					</div>
+					<p class="small quiet" data-map-say aria-live="polite">A new course starts like this: everything "Not yet", nothing behind.</p>
+				</div>
+				<div class="demo-stage card" data-map></div>
+			</article>
+
+			<article class="demo flip" id="question" aria-labelledby="q-h">
+				<div class="demo-words">
+					<h3 id="q-h">2. Questions written from your slides</h3>
+					<p>Every question says which slide it came from. A wrong answer is never red and never "overdue": you get the reason, the slide, and it comes back later.</p>
+					<p class="small quiet">Then one tap for how sure you were. Right and sure secures the idea; right but unsure keeps it on your list.</p>
+				</div>
+				<div class="demo-stage mod-tangerine">
+					<div class="qcard" data-question>
+						<p class="eyebrow"><span class="mark" aria-hidden="true"></span>Neural Computation · written by AI from slide 48</p>
+						<p class="q-stem">A perceptron outputs 1 when the weighted sum of its inputs is…</p>
+						<div class="opts" role="group" aria-label="Answers">
+							<button class="opt" data-opt="0">equal to the number of inputs</button>
+							<button class="opt" data-opt="1" data-right>above its threshold</button>
+							<button class="opt" data-opt="2">exactly zero</button>
+							<button class="opt" data-opt="3">smaller than every weight</button>
+						</div>
+						<div class="feedback" data-feedback hidden aria-live="polite"></div>
+						<div class="conf" data-conf hidden>
+							<span class="small"><b>How sure were you?</b></span>
+							<div class="row" role="group" aria-label="How sure were you?">
+								<button class="chip" data-sure="0">Guess</button><button class="chip" data-sure="1">Unsure</button><button class="chip" data-sure="2">Fairly sure</button><button class="chip" data-sure="3">Certain</button>
+							</div>
+							<p class="small" data-conf-say aria-live="polite"></p>
+						</div>
+						<button class="link small" data-q-again hidden>Try it again</button>
+					</div>
+				</div>
+			</article>
+
+			<article class="demo" id="loop" aria-labelledby="loop-h">
+				<div class="demo-words">
+					<h3 id="loop-h">3. Probe, Predict, Learn, Check</h3>
+					<p>The tutor takes every idea through the same four stages, and the screen always says which one you are in.</p>
+					<ol class="loop-list small">
+						<li><b>Probe.</b> A few short questions to find where you are. Nothing is marked.</li>
+						<li><b>Predict.</b> Before it is taught, you say what you think. Nothing is marked.</li>
+						<li><b>Learn.</b> It is taught a step at a time, with a picture that builds up.</li>
+						<li><b>Check.</b> You answer and it is marked. Only this stage counts.</li>
+					</ol>
+					<div class="row">
+						<button class="btn" data-loop="back" disabled>‹ Back</button>
+						<button class="btn primary" data-loop="next">Next ›</button>
+						<button class="link small" data-loop="again">Start again</button>
+					</div>
+					<p class="pic-say" data-loop-say aria-live="polite"></p>
+				</div>
+				<div class="demo-stage card mod-sky" data-loop-stage></div>
+			</article>
+
+			<article class="demo flip" id="week" aria-labelledby="week-h">
+				<div class="demo-words">
+					<h3 id="week-h">4. A week that fits round your lectures</h3>
+					<p>Say when you have energy and how much you want to do. LockedIn suggests study blocks in the gaps, and says why each is there. You keep, move or remove them.</p>
+					<p class="small"><b id="energy-l">When do you have energy?</b></p>
+					<div class="row" role="group" aria-labelledby="energy-l">
+						<button class="btn pick" data-energy="morning" aria-pressed="true">Morning</button>
+						<button class="btn pick" data-energy="afternoon" aria-pressed="false">Afternoon</button>
+						<button class="btn pick" data-energy="evening" aria-pressed="false">Evening</button>
+					</div>
+					<div class="row target" role="group" aria-label="Hours this week">
+						<button class="btn step" data-hours="-1" aria-label="Fewer hours">−</button>
+						<b data-hours-say aria-live="polite">4 hours</b>
+						<button class="btn step" data-hours="1" aria-label="More hours">+</button>
+					</div>
+				</div>
+				<div class="demo-stage card" data-week aria-label="A week with lectures and suggested study blocks"></div>
+			</article>
+
+			<article class="demo" id="progress" aria-labelledby="prog-h">
+				<div class="demo-words">
+					<h3 id="prog-h">5. Progress you can read</h3>
+					<p>One score that only goes up when you learn something, against a steady pace to the end of term. No streak to protect, no red numbers.</p>
+					<div class="row">
+						<button class="btn primary" data-progress="add">Study this week</button>
+						<button class="link small" data-progress="reset">Start again</button>
+					</div>
+					<p class="small quiet" data-progress-say aria-live="polite">Week 1. The dotted line is the steady pace.</p>
+				</div>
+				<div class="demo-stage card" data-progress-chart></div>
+			</article>
+		</section>
+
+		<!-- ── how it starts ───────────────────────────────────────────── -->
+		<section class="steps" aria-labelledby="steps-h">
+			<div class="section-head">
+				<p class="eyebrow">Getting started</p>
+				<h2 id="steps-h">Four things, about five minutes</h2>
+			</div>
+			<ol class="tower four">
+				<li class="card mod-tangerine"><b class="step-n">1</b><h3>Sign in with ChatGPT</h3><p>On your laptop. LockedIn teaches with your own ChatGPT account. There is no LockedIn account and nothing to pay us.</p></li>
+				<li class="card mod-lime"><b class="step-n">2</b><h3>Drop in your slides</h3><p>PDFs, notes or a whole module's file. Paste your timetable link and your lectures appear too.</p></li>
+				<li class="card mod-rose"><b class="step-n">3</b><h3>Pair your phone</h3><p>Scan the code on your laptop's screen with your phone's camera and allow notifications. On an iPhone you also add LockedIn to your Home Screen and type a six-digit code.</p></li>
+				<li class="card mod-sky"><b class="step-n">4</b><h3>Start small</h3><p>Your next lecture ends, one question arrives on your phone. Learn the rest on your laptop when you sit down.</p></li>
+			</ol>
+		</section>
+
+		<!-- ── install ─────────────────────────────────────────────────── -->
+		<section id="install" aria-labelledby="install-h">
+			<div class="section-head">
+				<p class="eyebrow">Install</p>
+				<h2 id="install-h">Installing on your computer</h2>
+				<p class="lead">LockedIn is made by students and is not signed with a paid certificate, so your computer asks once whether you trust it. After that it opens normally and updates itself.</p>
+			</div>
+			<div class="tabs" role="tablist" aria-label="Your system">
+				<button role="tab" id="tab-mac" aria-controls="pane-mac" aria-selected="true" data-tab="mac">Mac</button>
+				<button role="tab" id="tab-windows" aria-controls="pane-windows" aria-selected="false" data-tab="windows" tabindex="-1">Windows</button>
+				<button role="tab" id="tab-linux" aria-controls="pane-linux" aria-selected="false" data-tab="linux" tabindex="-1">Linux</button>
+			</div>
+			<div class="pane card" role="tabpanel" id="pane-mac" aria-labelledby="tab-mac">
+				<ol class="how">
+					<li>Open the file you downloaded and drag <b>LockedIn</b> onto <b>Applications</b>.</li>
+					<li>Open LockedIn from Applications. macOS says it could not check the app. Press <b>Done</b>.</li>
+					<li>Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>. Scroll down to "LockedIn was blocked" and press <b>Open Anyway</b>.</li>
+					<li>That is once only. Updates arrive inside the app: <b>Restart to update</b>.</li>
+				</ol>
+				<figure class="shot" aria-label="A drawing of the Privacy and Security setting">
+					<div class="win"><div class="win-bar"><i></i><i></i><i></i><span>Privacy &amp; Security</span></div><div class="win-body"><p class="small quiet">Security</p><p>"LockedIn" was blocked to protect your Mac.</p><span class="fake-btn">Open Anyway</span></div></div>
+					<figcaption class="small quiet">Which Mac do I have? Apple menu, About This Mac. "Apple M1" or later is Apple Silicon.</figcaption>
+				</figure>
+			</div>
+			<div class="pane card" role="tabpanel" id="pane-windows" aria-labelledby="tab-windows" hidden>
+				<ol class="how">
+					<li>Open the file you downloaded.</li>
+					<li>Windows shows "Windows protected your PC". Press <b>More info</b>, then <b>Run anyway</b>.</li>
+					<li>LockedIn installs for you only and opens. No administrator password is needed.</li>
+					<li>Updates download by themselves and go in the next time you open LockedIn.</li>
+				</ol>
+				<figure class="shot" aria-label="A drawing of the Windows message">
+					<div class="win blue"><div class="win-body"><p><b>Windows protected your PC</b></p><p class="small">Microsoft Defender SmartScreen prevented an unrecognised app from starting.</p><p class="small"><u>More info</u></p><span class="fake-btn">Run anyway</span></div></div>
+				</figure>
+			</div>
+			<div class="pane card" role="tabpanel" id="pane-linux" aria-labelledby="tab-linux" hidden>
+				<ol class="how">
+					<li>The download is an AppImage: one file that is the whole app.</li>
+					<li>Allow it to run: right-click, Properties, "Allow executing file as program". Or in a terminal: <code>chmod +x LockedIn-*.AppImage</code></li>
+					<li>Open it. Nothing is installed elsewhere on your computer.</li>
+					<li>Updates replace that one file by themselves.</li>
+				</ol>
+			</div>
+			<p class="small quiet needs"><b>What it needs:</b> a ChatGPT account to sign in with, and a Mac, a 64-bit Windows PC or a 64-bit Linux computer.</p>
+		</section>
+
+		<!-- ── your data ───────────────────────────────────────────────── -->
+		<section id="privacy" aria-labelledby="privacy-h">
+			<div class="section-head">
+				<p class="eyebrow">Your data</p>
+				<h2 id="privacy-h">What stays on your laptop, and what leaves it</h2>
+			</div>
+			<div class="grid-3">
+				<div class="card"><h3>Stays on your laptop</h3><p>Your slides and notes, your answers, your timetable, your week and your progress. There is no LockedIn account and no LockedIn server holding them. One button in Me deletes all of it.</p></div>
+				<div class="card"><h3>Goes to ChatGPT</h3><p>The text of the slides you are studying and your answers, through your own ChatGPT sign-in, so that it can teach you and write your questions. OpenAI's terms for your account apply.</p></div>
+				<div class="card"><h3>To reach your phone</h3><p>Lecture names and times, your phone's questions and answers, and your study block times pass through a small relay, so your phone can be told when to ask. Never your slides, your notes or your location. <b>Speak</b>, if you turn it on, sends what you say to Deepgram to become text.</p></div>
+			</div>
+		</section>
+
+		<!-- ── the version, the source, who made it ────────────────────── -->
+		<section class="about" aria-labelledby="about-h">
+			<div class="card">
+				<h2 id="about-h" data-version-title>LockedIn</h2>
+				<ul class="plain" data-version-notes hidden></ul>
+				<p data-version-say>The first download is on its way. Until then the source code is open, below.</p>
+				<p><b>Made by</b> HCI Group 14 at the University of Birmingham, for the Human-Computer Interaction design challenge, from interviews and tests with students.</p>
+				<p><b>Open source.</b> LockedIn is free software under the GNU Affero General Public License, version 3. Its teaching engine is LearnHarness by Amos Blomqvist, under the same licence. The exact source of every release is here: <a href="https://github.com/Jiven-Chana/lockedin-companion" data-source>github.com/Jiven-Chana/lockedin-companion</a>.</p>
+			</div>
+		</section>
+	</main>
+
+	<footer class="foot">
+		<span>LockedIn · AGPL-3.0</span>
+		<a href="https://github.com/Jiven-Chana/lockedin-companion">Source code</a>
+		<a href="https://github.com/Jiven-Chana/lockedin-companion/releases">All versions</a>
+		<a href="#download" data-download-link>Download</a>
+	</footer>
+
+	<script type="module" src="site.js"></script>
+</body>
+</html>

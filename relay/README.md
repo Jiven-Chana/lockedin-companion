@@ -27,6 +27,17 @@ npm run dev                 # http://localhost:8787  (phone app at /p)
 
 Point the laptop at it with `COMPANION_RELAY_URL=http://localhost:8787` in `.env.local`. A real phone can't use `localhost`. For a real phone, deploy (below) or use an HTTPS tunnel. Push only works over HTTPS.
 
+## The relay and the app students download (v4.0)
+
+The downloaded app has this relay's address built in (`RELAY_RULES.productionUrl` in `src/core/companion/policy.ts`): `https://lockedin-relay.lockedin-relay.workers.dev`. `COMPANION_RELAY_URL` still overrides it, and a developer's checkout uses only that.
+
+**Installed copies are on different versions at once, and none can be made to update.** So from v4.0:
+
+- **An existing route never changes its meaning.** Same address, same body, same answer, for every app version that is still out there.
+- **Only add.** A new field an old app does not send must have a default; a new route is the way to change behaviour.
+- **Deploy the relay before the app that needs it**, with Jiven's yes each time, and check the previous app version against it first.
+- **Moving the relay to another address strands every installed copy** until its user updates. Do not, without a release that carries the new address first.
+
 ## Deploy to the team account (once, then `npm run deploy`)
 
 ```bash

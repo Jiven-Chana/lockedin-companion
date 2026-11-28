@@ -8,12 +8,12 @@
 import { PLAN_COPY, PLAN_RULES, SHARE_RULES, WEEK_FIT } from "./policy.ts";
 import { addDays, addMinutes, atTime, dateKey, formatHM, isoWeekday, minutesOfDay, parseHM, wakingWindow } from "./time.ts";
 import type { BlockPlaced, EnergyTime, Lecture, ModuleInfo, Profile, Routine, StudyBlock } from "./types.ts";
-import { currentWeek } from "./units.ts";
+import { currentWeek, unitWeeks } from "./units.ts";
 
 // ─── the pacing rule ────────────────────────────────────────────────────────
 
 /** A unit with the student's standing on it (from lecturesWithStatus). */
-export type UnitStatus = Pick<Lecture, "id" | "module" | "week" | "order" | "hasMaterials"> & { status: "answered" | "revisit" | "not-started" };
+export type UnitStatus = Pick<Lecture, "id" | "module" | "week" | "weeks" | "weekTo" | "order" | "hasMaterials"> & { status: "answered" | "revisit" | "not-started" };
 
 export interface PacedUnit {
 	lectureId: string;
@@ -45,8 +45,11 @@ export function pacedUnits(input: { modules: readonly Pick<ModuleInfo, "code" | 
 			g = units.filter((u) => u.status === "revisit").reverse();
 		} else {
 			const from = cw.week - PLAN_RULES.keepUpWeeksBack;
-			k = units.filter((u) => u.week >= from && u.week <= cw.week! && u.status !== "answered");
-			g = units.filter((u) => u.week > 0 && u.week < from && u.week >= cw.week! - PLAN_RULES.maxGapWeeksBack && u.status === "revisit").sort((a, b) => b.week - a.week || b.order - a.order);
+			// A unit taught over several weeks (v4.0) is current while any of them is, and behind once the last has passed.
+			const current = (u: UnitStatus) => unitWeeks(u).some((w) => w >= from && w <= cw.week!);
+			const last = (u: UnitStatus) => unitWeeks(u).filter((w) => w <= cw.week!).at(-1) ?? 0;
+			k = units.filter((u) => current(u) && u.status !== "answered");
+			g = units.filter((u) => !current(u) && last(u) > 0 && last(u) >= cw.week! - PLAN_RULES.maxGapWeeksBack && u.status === "revisit").sort((a, b) => last(b) - last(a) || b.order - a.order);
 		}
 		keepUp.push(k.map((u) => ({ lectureId: u.id, module: m.code, reason: "keep-up" })));
 		gaps.push(g.map((u) => ({ lectureId: u.id, module: m.code, reason: "gap" })));

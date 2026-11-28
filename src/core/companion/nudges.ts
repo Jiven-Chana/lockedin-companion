@@ -198,7 +198,7 @@ export function n1Target(state: CompanionState, l: Lecture, now: Date): string {
 	const mod = state.profile?.modules.find((m) => m.code === l.module) ?? { code: l.module };
 	const status = (id: string): UnitStatus["status"] =>
 		state.misses.some((m) => m.lectureId === id && m.status === "open") ? "revisit" : state.sessions.some((s) => s.spec.lectureId === id && s.state === "done") ? "answered" : "not-started";
-	const units: UnitStatus[] = state.lectures.filter((u) => u.module === l.module && u.hasMaterials && !u.archived).map((u) => ({ id: u.id, module: u.module, week: u.week, order: u.order, hasMaterials: true, status: status(u.id) }));
+	const units: UnitStatus[] = state.lectures.filter((u) => u.module === l.module && u.hasMaterials && !u.archived).map((u) => ({ id: u.id, module: u.module, week: u.week, ...(u.weeks ? { weeks: u.weeks } : {}), ...(u.weekTo ? { weekTo: u.weekTo } : {}), order: u.order, hasMaterials: true, status: status(u.id) }));
 	const [first] = pacedUnits({ modules: [mod], units, now, blocks: 1 });
 	return first?.lectureId ?? units.sort((a, b) => b.week - a.week || b.order - a.order)[0]?.id ?? l.id;
 }

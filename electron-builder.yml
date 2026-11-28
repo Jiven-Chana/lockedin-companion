@@ -1,4 +1,5 @@
-# electron-builder config — LearnHarness desktop (macOS arm64; Windows/Linux x64).
+# electron-builder config: LockedIn desktop (macOS Apple Silicon and Intel, Windows x64, Linux x64).
+# The engine is LearnHarness 0.6.1; what LockedIn changed here is marked "LockedIn (v4.0)".
 #
 # Shape (fact-checked 2026-09-17):
 #   - the app's real server (.next/standalone, curated by
@@ -6,26 +7,24 @@
 #     because native .node/dylib can't dlopen from a read-only archive and
 #     server.js process.chdir()s into its own dir;
 #   - the asar holds only the shell (electron/main.cjs + package.json);
-#   - signed + notarized since 2026-10-08 (Developer ID Application cert in
-#     the login keychain; notary credentials in the LH_NOTARY keychain
-#     profile; the profile + team env vars are baked into desktop:dist).
-appId: com.learnharness.LearnHarness
-productName: LearnHarness
+#   - LockedIn (v4.0, V-105): nothing is signed with a certificate. macOS is
+#     ad-hoc signed (see mac.identity below); Windows and Linux are unsigned.
+#     The engine's build was signed and notarized with its author's Apple
+#     Developer ID; turning that back on is the three mac settings below.
+# LockedIn (v4.0, V-110): the id cannot change after release.
+appId: com.lockedin.companion
+productName: LockedIn
+# LockedIn (v4.0, V-112): what "About LockedIn" and Finder's Get Info show.
+# The group first; the engine's author stays credited, as its licence
+# (AGPL-3.0) requires. Without this line the packager writes the engine
+# author's name alone, from package.json's author.
+copyright: "© 2026 LockedIn (HCI Group 14, University of Birmingham). Built on LearnHarness © Amos Blomqvist, AGPL-3.0."
 directories:
   output: dist
-# Icons (owner ruling, 2026-10-13) — per-platform sources in build/:
-#   mac   build/icon.icon  — the Icon Composer document (layered Liquid
-#         Glass); actool (Xcode 26+) compiles Assets.car (CFBundleIconName,
-#         macOS 26+ renders the true layered icon) + an actool fallback icns
-#         capped at 256px, which scripts/after-pack.cjs swaps for the
-#         hand-packed full-res build/icon.icns (pre-Tahoe keeps 16→1024).
-#         Requires actool ≥ 26: desktop:dist injects DEVELOPER_DIR locally;
-#         the release workflow's mac job runs setup-xcode.
-#   win   build/icon.ico  — generated (16→256) from the flat design by
-#         scripts/make-icons.mjs.
-#   linux build/icon.png  — 512×512, same script. Rounded squircle with
-#         baked transparency on both (owner ruling) — Windows/Linux don't
-#         mask, the shape ships in the artwork.
+# Icons. LockedIn (v4.0): one flat drawing on every system, build/icon-flat.svg
+# (the three blocks of the logo), turned into build/icon.icns, icon.ico and
+# icon.png by scripts/make-icons.mjs. The engine's layered macOS icon needed
+# Xcode 26 and is gone.
 files:
   # Only the shell goes into the asar. ORDER IS LOAD-BEARING (payload
   # wave, 2026-09-24): electron-builder's dependency collector packs the
@@ -105,17 +104,17 @@ mac:
   extraResources:
     - from: electron/server-title-guard.cjs
       to: server-title-guard.cjs
-  icon: build/icon.icon
-  # zip rides next to dmg (flipped 2026-10-08): Squirrel.Mac — Electron's
-  # macOS auto-updater — installs from ZIP and cannot read DMGs. DMG is
-  # for humans; ZIP + blockmap are the updater's payload.
+  icon: build/icon.icns
+  # The DMG is what a student downloads and drags to Applications. The ZIP
+  # is what LockedIn's own Mac updater downloads (electron/mac-updater.cjs):
+  # with no Developer ID, the engine's updater (Squirrel.Mac) cannot install.
+  # The architecture comes from the command line: each is built on its own
+  # machine (`--arm64` on Apple Silicon, `--x64` on Intel), because Next
+  # traces native binaries for the machine it builds on.
   target:
-    - target: dmg
-      arch:
-        - arm64
-    - target: zip
-      arch:
-        - arm64
+    - dmg
+    - zip
+  artifactName: "${productName}-${version}-mac-${arch}.${ext}"
   # Locale trim (payload wave, 2026-09-24): English-only app — cuts
   # every non-en .lproj from the frameworks (the STT/mic entitlements
   # don't depend on locales). Revisit only if localization ever lands.
@@ -125,17 +124,17 @@ mac:
   # Laid for the STT milestone (researcher-verified): the TCC mic prompt
   # reads this string; macOS asks regardless of Electron's own handlers.
   extendInfo:
-    NSMicrophoneUsageDescription: "LearnHarness uses the microphone only for speech-to-text input into your sessions."
-  hardenedRuntime: true
+    NSMicrophoneUsageDescription: "LockedIn uses the microphone only when you press Speak, to turn what you say into text."
+  # LockedIn (v4.0, V-105): ad-hoc signing, no certificate, not notarized.
+  # `identity: "-"` asks electron-builder (26.16) for an ad-hoc signature;
+  # with none at all, Apple Silicon reports a downloaded app as damaged.
+  # Ad-hoc signing with the hardened runtime on makes macOS refuse Electron's
+  # own frameworks (a different team), so it is off. To sign properly later:
+  # remove `identity`, set `hardenedRuntime: true` and `notarize: true`.
+  hardenedRuntime: false
+  identity: "-"
   entitlements: build/entitlements.mac.plist
-  # Signing + notarization (flipped 2026-10-08): identity auto-detects the
-  # Developer ID Application certificate from the login keychain;
-  # notarize: true makes electron-builder sign → submit to Apple's notary
-  # service → staple the ticket, all inside this one build (credentials
-  # via the LH_NOTARY keychain profile, env baked into desktop:dist).
-  # Adds minutes per build (Apple's scan queue). Verification battery:
-  # codesign --verify --deep / spctl --assess / stapler validate.
-  notarize: true
+  notarize: false
 dmg:
   title: "${productName} ${version}"
   # Owner artwork: 540×380 at 1×; the sibling background@2x.png is
@@ -171,24 +170,18 @@ linux:
     - target: AppImage
       arch:
         - x64
-    - target: deb
-      arch:
-        - x64
   artifactName: "${productName}-${version}-${arch}.${ext}"
   category: Education
   # Match Electron's app_id/WM_CLASS to the installed desktop launcher.
   syncDesktopName: true
-  # Both targets update via electron-updater 6.8.9. AppImage replaces its
-  # own file; deb uses dpkg/apt and may request administrator permission.
+  # The AppImage updates through electron-updater 6.8.9, replacing its own file.
 publish:
-  # Update feed = GitHub Releases (decided 2026-10-08): latest-mac.yml +
-  # zip/blockmap live on releases; electron-updater reads them anonymously.
-  # REQUIRES THE REPO TO BE PUBLIC before 0.3.0 ships — anonymous downloads
-  # from a private repo are impossible, and a token baked into the app
-  # would be a leak. desktop:dist passes no --publish flag, so builds never
-  # upload; publishing happens at release time (GH_TOKEN + --publish).
+  # Update feed = GitHub Releases on LockedIn's own repository, read without
+  # a sign-in (the repository is public). Windows and Linux read latest.yml
+  # and latest-linux.yml through electron-updater; macOS reads
+  # latest-mac-<arch>.json through LockedIn's own updater. Builds never
+  # upload: the release workflow does, to a draft that only Jiven publishes.
   - provider: github
-    owner: amosblomqvist
-    repo: learnharness
-    # All three CI jobs contribute assets; only the owner publishes it.
+    owner: Jiven-Chana
+    repo: lockedin-companion
     releaseType: draft

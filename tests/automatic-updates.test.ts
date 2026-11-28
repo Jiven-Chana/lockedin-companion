@@ -95,6 +95,13 @@ function fixture({ packaged = true, updaterMissing = false } = {}) {
 				if (updaterMissing) throw new Error("missing updater");
 				return { autoUpdater: updater };
 			}
+			// LockedIn (v4.0): this fixture runs the shell as macOS, where the updater is LockedIn's own
+			// (electron/mac-updater.cjs). It has the same few methods, so the same stand-in serves; the
+			// updater's own behaviour is tested in tests/companion-mac-updater.test.ts.
+			if (id === "./mac-updater.cjs") {
+				if (updaterMissing) throw new Error("missing updater");
+				return { createMacUpdater: () => updater };
+			}
 			if (id === "node:fs") return {
 				readFileSync: (file: string) => {
 					settingsReads.push(file);

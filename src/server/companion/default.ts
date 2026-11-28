@@ -11,7 +11,8 @@
  *   COMPANION_AUTO_FALLBACK   1 = a LearnHarness prepare failure retries on scripted
  *   COMPANION_DEMO            1 = facilitator routes enabled (/api/companion/demo/*)
  *   COMPANION_READY_TIMEOUT_MS  question-1 timeout (default 60000)
- *   COMPANION_RELAY_URL       the phone relay (v0.1 F-112), e.g.
+ *   COMPANION_RELAY_URL       the phone relay (v0.1 F-112). The downloaded app has one built in
+ *                             (v4.0, RELAY_RULES); this overrides it, and "off" means no phone. E.g.
  *                             https://lockedin-relay.<account>.workers.dev; unset = no phone
  *
  * First run (v0.1 F-102): creating the service seeds the data directory
@@ -21,7 +22,7 @@
 
 import path from "node:path";
 import { PATHS } from "../../../config.ts";
-import { MATERIALS_RULES } from "../../core/companion/policy.ts";
+import { MATERIALS_RULES, relayUrlFor } from "../../core/companion/policy.ts";
 import { ENGINE_NAMES, type EngineName } from "../../core/companion/types.ts";
 import { convertPdf } from "../../agent/subagents/pdf-ops.ts";
 import { readSettings } from "../../store/settings.ts";
@@ -106,6 +107,8 @@ export function createCompanionService(env: Record<string, string | undefined> =
 	const clock = new OffsetClock(() => demoClockOffsetMs(store.demo().clockOffsetMs, env));
 	const timeout = Number(env.COMPANION_READY_TIMEOUT_MS);
 	const explicit = explicitEngine(env);
+	// The phone relay (v4.0): the downloaded app has its address built in; a checkout uses COMPANION_RELAY_URL or none.
+	const relay = relayUrlFor({ override: env.COMPANION_RELAY_URL, desktopApp: env.LH_DESKTOP_SERVER === "1" });
 	const svc = new CompanionService({
 		store,
 		content,
@@ -122,7 +125,7 @@ export function createCompanionService(env: Record<string, string | undefined> =
 		...(explicit ? {} : { engineWhenAiReady: "learnharness" as const }),
 		ai: { port: createAiPort(), verifyKey: verifyProviderKey },
 		generate,
-		...(env.COMPANION_RELAY_URL?.startsWith("http") ? { relay: { url: env.COMPANION_RELAY_URL } } : {}),
+		...(relay ? { relay: { url: relay } } : {}),
 		promptsDir: path.join(/* turbopackIgnore: true */ PATHS.root, "companion", "prompts"),
 		autoFallback: env.COMPANION_AUTO_FALLBACK === "1",
 		// v3.1: every Learn session opens on "What do you want from this session?".
