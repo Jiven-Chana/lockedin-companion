@@ -606,7 +606,7 @@ Jiven, 28 Nov: "we need to showcase the features, have it be real interactive an
 - **Five working pieces of the laptop app**: a concept map whose blocks change with how a question went; a question with the calm wrong answer and the four "how sure" taps; a picture that builds up after a guess; a week whose study blocks move with when you have energy and how many hours; a score against the steady pace, with milestones.
 - **Installing on each system**, with the one step an unsigned app needs ("Open Anyway", "Run anyway") and a drawing of it; what stays on the laptop and what leaves; the version and what changed; the source and the licence; who made it.
 - **`website/build.mjs`** writes the latest *published* release into the page, so a visitor's browser asks GitHub nothing. With none published the button says "Coming soon".
-- **`.github/workflows/website.yml`** deploys to GitHub Pages on a change to the site and when a release is published.
+- **`.github/workflows/website.yml`** deploys to GitHub Pages on a change to the site and when a release is published. It uploads in one job and deploys in the next, with a second try: in one job the deploy could not list the site it had just uploaded.
 
 ### How the website was checked
 - 30 tests (`tests/companion-website.test.ts`): which download ten kinds of visitor are offered, what the build writes for a release, a draft and no release, that the colours are the app's, and what the page must say.

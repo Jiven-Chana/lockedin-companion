@@ -29,13 +29,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Build and deploy the site
+  # Two jobs, not one. GitHub can take several seconds to list files a job
+  # has just uploaded, and the deploy step looks them up by listing them: in
+  # one job it found none (the first deploy of this site, 28 Nov 2026;
+  # actions/deploy-pages issue 451). A second job starts later, and a failed
+  # deploy job can be run again by itself without uploading the site twice.
+  build:
+    name: Build the site
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,5 +53,24 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  deploy:
+    name: Deploy the site
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
+    steps:
       - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      # The upload was still not listed: wait, and try once more.
+      - name: Wait before a second try
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+      - id: again
+        name: Deploy, second try
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
