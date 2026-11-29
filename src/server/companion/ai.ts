@@ -14,6 +14,7 @@ import {
 	KEY_PROVIDERS,
 	PROVIDER_LABEL,
 	validateSlotChoices,
+	withSessionCache,
 	type AiProvider,
 	type AiStatus,
 	type CatalogModel,
@@ -138,7 +139,7 @@ export class CompanionAi {
 
 	/** Write the student's picks for all three slots. */
 	async setModels(body: unknown) {
-		const choices = parseChoices(body);
+		const choices = withSessionCache(parseChoices(body));
 		const catalog = await this.port.catalog();
 		const problems = validateSlotChoices(choices, catalog);
 		const first = Object.values(problems)[0];
@@ -190,12 +191,13 @@ function parseChoices(body: unknown): SlotChoices {
 	if (!body || typeof body !== "object") throw badRequest("send { strong, cheap, vision }");
 	const out: SlotChoices = {};
 	for (const slot of ["strong", "cheap", "vision"] as const) {
-		const raw = (body as Record<string, unknown>)[slot] as { model?: { provider?: unknown; id?: unknown }; thinkingLevel?: unknown } | undefined;
+		const raw = (body as Record<string, unknown>)[slot] as { model?: { provider?: unknown; id?: unknown }; thinkingLevel?: unknown; cacheRetention?: unknown } | undefined;
 		if (!raw) continue;
 		if (typeof raw.model?.provider !== "string" || typeof raw.model?.id !== "string") throw badRequest(`${slot}.model needs provider and id`);
 		out[slot] = {
 			model: { provider: raw.model.provider, id: raw.model.id },
 			...(typeof raw.thinkingLevel === "string" && raw.thinkingLevel ? { thinkingLevel: raw.thinkingLevel as never } : {}),
+			...(raw.cacheRetention === "none" || raw.cacheRetention === "short" || raw.cacheRetention === "long" ? { cacheRetention: raw.cacheRetention } : {}),
 		};
 	}
 	return out;

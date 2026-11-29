@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"models": {
-		"strong": { "model": { "provider": "anthropic", "id": "<fast model with reliable tool use>" }, "thinkingLevel": "low" },
+		"strong": { "model": { "provider": "anthropic", "id": "<fast model with reliable tool use>" }, "thinkingLevel": "low", "cacheRetention": "long" },
 		"cheap": { "model": { "provider": "anthropic", "id": "<small model>" } },
 		"vision": { "model": { "provider": "anthropic", "id": "<image-capable model>" } }
 	},

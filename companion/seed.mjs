@@ -63,6 +63,11 @@ export function mergeSettings(existing, seed, env = process.env) {
 		} else if (out.models[slot]?.model && seeded?.thinkingLevel && out.models[slot].thinkingLevel === undefined && slot === "strong") {
 			out.models[slot].thinkingLevel = seeded.thinkingLevel;
 		}
+		// The session cache (AI cost, 29 Nov): an install that already chose its models gets Strong's
+		// long cache too, unless a cache was already chosen in advanced settings.
+		if (out.models[slot]?.model && seeded?.cacheRetention && out.models[slot].cacheRetention === undefined) {
+			out.models[slot].cacheRetention = seeded.cacheRetention;
+		}
 	}
 	if (Object.keys(out.models).length === 0) delete out.models;
 	return out;
@@ -145,6 +150,9 @@ export function needsSeed({ root, dataDir }) {
 	if (!fs.existsSync(settingsFile)) return true;
 	try {
 		const existing = JSON.parse(fs.readFileSync(settingsFile, "utf-8"));
+		// Models chosen before the session cache existed (AI cost, 29 Nov): seed once more to add it.
+		const seedModels = readSeedSettings(root).models ?? {};
+		if (["strong", "cheap", "vision"].some((slot) => existing.models?.[slot]?.model && seedModels[slot]?.cacheRetention && existing.models[slot].cacheRetention === undefined)) return true;
 		const want = seedSettingsFor({ root, dataDir }).agent;
 		return !["tools", "graphTools", "fileAccess", "prompts"].every((k) => sameJson(existing.agent?.[k], want[k]));
 	} catch {

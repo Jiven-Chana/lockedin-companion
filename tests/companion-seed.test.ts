@@ -65,6 +65,17 @@ describe("first-run seed", () => {
 			},
 			true,
 		],
+		[
+			"an install that chose its models before the session cache is seeded again (AI cost, 29 Nov)",
+			(d) => {
+				seedDataDir({ root: ROOT, dataDir: d, env: quiet });
+				const file = path.join(d, "settings.json");
+				const settings = readJson(file);
+				settings.models = { strong: { model: { provider: "anthropic", id: "claude-sonnet-5-5" }, thinkingLevel: "low" } };
+				fs.writeFileSync(file, JSON.stringify(settings));
+			},
+			true,
+		],
 	];
 	for (const [name, setup, expected] of states)
 		it(name, () => {
@@ -107,5 +118,25 @@ describe("first-run seed", () => {
 		const first = ensureSeeded({ root: ROOT, dataDir: d, env: quiet });
 		assert.equal(first?.prompts, 4);
 		assert.equal(ensureSeeded({ root: ROOT, dataDir: d, env: quiet }), null);
+	});
+});
+
+describe("the session cache (AI cost, 29 Nov)", () => {
+	it("Strong gets the long cache on re-seed; a cache chosen in advanced settings is kept", () => {
+		const d = fs.mkdtempSync(path.join(os.tmpdir(), "lockedin-seed-cache-"));
+		seedDataDir({ root: ROOT, dataDir: d, env: quiet });
+		const file = path.join(d, "settings.json");
+		const settings = readJson(file);
+		settings.models = { strong: { model: { provider: "anthropic", id: "claude-sonnet-5-5" } }, cheap: { model: { provider: "anthropic", id: "claude-haiku-5-5" } } };
+		fs.writeFileSync(file, JSON.stringify(settings));
+		seedDataDir({ root: ROOT, dataDir: d, env: quiet });
+		const after = readJson(file);
+		assert.equal(after.models.strong.cacheRetention, "long");
+		assert.equal(after.models.cheap.cacheRetention, undefined, "one-off jobs keep the default");
+		assert.equal(needsSeed({ root: ROOT, dataDir: d }), false);
+		after.models.strong.cacheRetention = "short";
+		fs.writeFileSync(file, JSON.stringify(after));
+		seedDataDir({ root: ROOT, dataDir: d, env: quiet });
+		assert.equal(readJson(file).models.strong.cacheRetention, "short");
 	});
 });
