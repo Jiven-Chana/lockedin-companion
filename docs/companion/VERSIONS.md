@@ -24,7 +24,7 @@ Each version records what it ships, how it works, what is missing, and the evide
 | **v3.1** | 28 Nov 2026 | branch `feat/v3.1`, tag `lockedin-v3.1` once merged | "Learn that teaches": a Learn session opens on what the student wants, with an optional check and "Where you are"; written and worked answers marked by the tutor; the whole module in reach; attachments; Practise questions that stand on their own; several files and web pages as material (V-89 to V-96). Laptop only: no relay deploy | [`v3.1-plan.md`](v3.1-plan.md), [`DECISIONS.md`](DECISIONS.md) V-89 to V-96 |
 | **v3.1.1** | 28 Nov 2026 | branch `fix/v3.1.1`, tag `lockedin-v3.1.1` once merged | What using v3.1 showed: one plan that carries the check's levels, named stages in Learn, a unit's weeks as a range and changeable, an enlarged diagram that fills the window, maths ending in `\}` rendered, Speak beside every writing box | Part C of v3.1 |
 | **v3.2** | 28 Nov 2026 | branch `feat/v3.2`, tag `lockedin-v3.2` once merged | Pictures that build up: an explainer or a tutor's diagram arrives a step at a time in the Blocks look, with one block to guess first; chosen from four working designs | "Change it and see" and "Two cases compared"; old explainers stay still pictures |
-| **v4.0** | planned | plan: [`v4.0-plan.md`](v4.0-plan.md), approved 28 Nov 2026 | The app students download: four faults on a fresh install fixed; a desktop app for macOS (Apple Silicon and Intel), Windows and Linux, unsigned; the relay's address and dictation built in; a release pipeline with updates; a download website on GitHub Pages | Signing (a Mac warning on first open, and Macs update by hand); the relay on a team account |
+| **v4.0** | 29 Nov 2026 | tag `v4.0.0`, [release](https://github.com/Jiven-Chana/lockedin-companion/releases/tag/v4.0.0), [website](https://jiven-chana.github.io/lockedin-companion/); plan: [`v4.0-plan.md`](v4.0-plan.md) | The app students download: four faults on a fresh install fixed; a desktop app for macOS (Apple Silicon and Intel), Windows and Linux, unsigned; the relay's address and dictation built in; a release pipeline with updates; a download website on GitHub Pages | Signing (a Mac warning on first open, and Macs update by hand); the relay on a team account |
 
 ---
 
@@ -571,7 +571,7 @@ Built after Jiven tried Part 1 on 28 Nov and said: "Main concern rn is to just g
 
 ### Not checked for Part 2
 - **Signing in with ChatGPT to the end, and a Learn session in the packaged app.**
-- **Intel Mac, Windows and Linux**: nothing has been built or run on them. The release workflow has never run; `macos-15-intel` is the runner label assumed for Intel.
+- **Intel Mac, Windows and Linux**: the release workflow built all three and they passed its automated checks (28 and 29 Nov), but nobody has installed or run one.
 - The window's room for the system buttons on Windows and Linux (written as the engine's own pages do it; not seen).
 - An update from a real published release, and an update on quit without pressing the button (the updater's tests cover the second).
 - A copy run from the disk image or from Downloads saying it cannot update itself (tests only).
@@ -595,7 +595,7 @@ Jiven, 28 Nov: "The whole point is we have a 2 part system between phone and lap
 
 **Checked** in the packaged app with its own data folder: setup now has its phone step, and "Get questions on your phone" in Me drew the QR code and a six-digit code from the relay. **Not checked:** pairing a real phone with a downloaded copy, and a notification arriving on it (Jiven's to do with rc.4).
 
-### Part 5, the download website (plan 8.4): built as a draft, not live
+### Part 5, the download website (plan 8.4): live since 28 Nov 2026
 Jiven, 28 Nov: "we need to showcase the features, have it be real interactive and in the theme of the app with nice visualisations and straight forward to get to the download button for whatever device you are on."
 
 - **`website/`**: plain files, no framework. Its colours are written from the app's colour system by `website/scripts/look.ts`, in light and dark; a test fails if they drift.
@@ -606,14 +606,14 @@ Jiven, 28 Nov: "we need to showcase the features, have it be real interactive an
 - **Five working pieces of the laptop app**: a concept map whose blocks change with how a question went; a question with the calm wrong answer and the four "how sure" taps; a picture that builds up after a guess; a week whose study blocks move with when you have energy and how many hours; a score against the steady pace, with milestones.
 - **Installing on each system**, with the one step an unsigned app needs ("Open Anyway", "Run anyway") and a drawing of it; what stays on the laptop and what leaves; the version and what changed; the source and the licence; who made it.
 - **`website/build.mjs`** writes the latest *published* release into the page, so a visitor's browser asks GitHub nothing. With none published the button says "Coming soon".
-- **`.github/workflows/website.yml`** deploys to GitHub Pages on a change to the site and when a release is published. It uploads in one job and deploys in the next, with a second try: in one job the deploy could not list the site it had just uploaded.
+- **`.github/workflows/website.yml`** deploys to GitHub Pages on a change to the site and when a release is published. It uploads in one job and deploys in the next, with a second try: in one job the deploy could not list the site it had just uploaded. A published release starts the workflow again from `main`, because GitHub lets only `main` deploy to Pages and a release runs from its tag.
 
 ### How the website was checked
 - 30 tests (`tests/companion-website.test.ts`): which download ten kinds of visitor are offered, what the build writes for a release, a draft and no release, that the colours are the app's, and what the page must say.
 - In Chrome, built with a made-up release and with none: every control of the five demos pressed and its result read back; the download as a Mac, Windows, Linux and iPhone visitor; the install tabs by keyboard. Five window sizes from a phone (390 wide) to 1920, light and dark: no sideways scroll, nothing cut, and the download button in the first screen each time.
 
 ### Not done for the website
-- **It is not live.** That needs this work on `main`, and Pages turned on once by Jiven (Settings, Pages, Source "GitHub Actions"). The deploy workflow has never run.
+- **It is live** at https://jiven-chana.github.io/lockedin-companion/ (Pages turned on 28 Nov; download buttons since v4.0.0 was published on 29 Nov). Checked in Chrome at the live address; every download link and update feed answers.
 - **The words are a draft for Jiven to approve** (the plan's open question 9.5). So are the example subject and the two numbers on the first screen.
 - The page loads the app's two typefaces from Google Fonts, which is a request to Google from the visitor's browser. Serving them from the site itself would avoid that.
 - Safari and Firefox; a screen reader; real photographs of the two system messages (they are drawings).

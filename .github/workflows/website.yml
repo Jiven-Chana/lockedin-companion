@@ -29,6 +29,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A published release runs this workflow from the release's tag, and GitHub
+  # lets only main deploy to Pages: the rebuild for v4.0.0 was refused
+  # ("Tag v4.0.0 is not allowed to deploy to github-pages", 29 Nov 2026). So a
+  # release does not build here. It starts this same workflow again from main.
+  from-release:
+    name: A release was published, so rebuild from main
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   # Two jobs, not one. GitHub can take several seconds to list files a job
   # has just uploaded, and the deploy step looks them up by listing them: in
   # one job it found none (the first deploy of this site, 28 Nov 2026;
@@ -36,6 +52,7 @@ jobs:
   # deploy job can be run again by itself without uploading the site twice.
   build:
     name: Build the site
+    if: github.event_name != 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
