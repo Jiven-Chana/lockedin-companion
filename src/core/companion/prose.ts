@@ -188,3 +188,17 @@ export function parseProse(text: string): ProseBlock[] {
 	}
 	return blocks;
 }
+
+/**
+ * An answer's pictures apart from its words (v4.1, V-116): a picture asked
+ * for beside a question is drawn in the lesson, where there is room, and the
+ * words stay beside the question.
+ */
+export function splitAnswerPictures(text: string): { words: string; pictures: string[] } {
+	const pictures: string[] = [];
+	const words = text.replace(/(^|\n)```mermaid[^\n]*\n([\s\S]*?)\n```[ \t]*(?=\n|$)/g, (_m, lead: string, body: string) => {
+		pictures.push(body.trim());
+		return lead;
+	});
+	return { words: pictures.length ? words.replace(/\n{3,}/g, "\n\n").trim() : text, pictures };
+}

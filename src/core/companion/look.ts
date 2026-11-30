@@ -98,6 +98,50 @@ export function moduleTint(name: ModuleColour, mode: LookMode): { bright: string
 	return { bright, soft: mode === "contrast" ? base.card : mixHex(bright, base.card, mode === "dark" ? 0.26 : 0.36), softInk: base.text };
 }
 
+// ─── a picture the tutor had made (v4.1, V-117) ─────────────────────────────
+
+/**
+ * The colours the tutor asks its picture maker and its demo builder to use
+ * (the line in companion/seed/prompt-patches/teacher/05-method.with.md): the
+ * light look's own, with tangerine standing for "the accent". A picture made
+ * in these is turned into the student's look when it is shown.
+ */
+export const PICTURE_PALETTE = {
+	card: LOOK.light.card,
+	ink: LOOK.light.text,
+	quiet: LOOK.light.quiet,
+	sand: LOOK.light.sand,
+	accent: MODULE_COLOURS.tangerine,
+} as const;
+
+/**
+ * A picture (svg) or a demo (html) in the student's look: each of the five
+ * values the maker was asked to use becomes the current mode's, and the
+ * accent becomes the module's colour. Any other colour is left as it was
+ * made. A picture that does not stand on the asked-for background did not
+ * follow the request: it is shown exactly as made, on white, so its lines
+ * are never turned light on a light ground.
+ */
+export function pictureUsesLook(source: string): boolean {
+	return source.toLowerCase().includes(PICTURE_PALETTE.card.toLowerCase());
+}
+
+export function pictureInLook(source: string, mode: LookMode, accent: ModuleColour | null): string {
+	if (!pictureUsesLook(source)) return source;
+	const b = LOOK[mode];
+	const swaps: [string, string][] = [
+		[PICTURE_PALETTE.card, b.card],
+		[PICTURE_PALETTE.ink, b.text],
+		[PICTURE_PALETTE.quiet, b.quiet],
+		[PICTURE_PALETTE.sand, b.sand],
+		[PICTURE_PALETTE.accent, accent ? MODULE_COLOURS[accent] : PICTURE_PALETTE.accent],
+	];
+	const to = new Map(swaps.filter(([from, into]) => from.toLowerCase() !== into.toLowerCase()).map(([from, into]) => [from.toLowerCase(), into]));
+	if (to.size === 0) return source;
+	// One pass, so a value swapped in is never swapped again; a longer value that starts the same (with opacity) is not touched.
+	return source.replace(/#[0-9a-fA-F]{6}(?![0-9a-fA-F])/g, (hex) => to.get(hex.toLowerCase()) ?? hex);
+}
+
 // ─── tokens ──────────────────────────────────────────────────────────────────
 
 export const LOOK_TOKEN_NAMES = [

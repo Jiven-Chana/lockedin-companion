@@ -301,10 +301,11 @@ export function learnSteps(messages: readonly LhMessage[], made: readonly LearnM
 		}
 	}
 	// A written check's mark (v3.1) is the first line of the tutor's reply to it. It is taken off the words shown, always;
-	// it marks the answer only when the answer was a check in the student's own words.
+	// it marks the answer only when the answer was a check in the student's own words. When the tutor says something
+	// before it (v4.1: "I'm making the plot you asked for"), the mark is the first part of the reply that opens with one.
 	for (const s of steps) {
 		const first = s[0];
-		const reply = s.find((i): i is Extract<LearnItem, { type: "tutor" }> => i.type === "tutor");
+		const reply = s.find((i): i is Extract<LearnItem, { type: "tutor" }> => i.type === "tutor" && verdictOf(i.text).verdict !== null);
 		if (!reply) continue;
 		const { verdict, rest } = verdictOf(reply.text);
 		if (verdict === null) continue;

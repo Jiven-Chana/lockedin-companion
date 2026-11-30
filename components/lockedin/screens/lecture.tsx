@@ -161,7 +161,8 @@ export function LectureScreen({ lectureId }: { lectureId: string }) {
 									<span>{node.answers ? `${node.answers} ${node.answers === 1 ? "answer" : "answers"} landed here.` : "You haven't been asked about this yet."}</span>
 									{(() => {
 										const ex = pack.data?.explainers.find((e) => e.node === node.id);
-										return ex ? <ExplainerCard explainer={ex} onSlide={openSlideAt} /> : null;
+										// Beside the map the picture is shown whole: its guess and its steps are in the Explainers tab and in Learn, where there is room (v4.1, V-118).
+										return ex ? <ExplainerCard explainer={ex} onSlide={openSlideAt} still /> : null;
 									})()}
 									<div className="li-row">
 										<button type="button" className="li-btn primary" disabled={busy || !lecture.hasMaterials} onClick={() => void learn([node.id])}>{LEARN_COPY.ideaButton}</button>

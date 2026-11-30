@@ -13,26 +13,37 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { SvgImage } from "@/components/artifacts/svg-image";
-import { CONFIDENCE_TAPS, LEARN_COPY, learnDemoDoc, learnDemoHeight, MATERIALS_RULES, SESSION_COPY, SESSION_FAILURE_ACTIONS, sessionFailure, slidePosition, slidePositionLabel, type LearnItem, type LearnStage, type SessionAttachment, type SessionView, learnStage } from "@/src/core";
+import { CONFIDENCE_TAPS, LEARN_COPY, learnDemoDoc, learnDemoHeight, pictureInLook, pictureUsesLook, splitAnswerPictures, type LookMode, type ModuleColour, MATERIALS_RULES, SESSION_COPY, SESSION_FAILURE_ACTIONS, sessionFailure, slidePosition, slidePositionLabel, type LearnItem, type LearnStage, type SessionAttachment, type SessionView, learnStage } from "@/src/core";
 import { ApiError, lockedIn, type SlideSection } from "../api";
 import { Attach } from "../attach";
 import { fmtDay, fmtTime, usePoll } from "../hooks";
 import { LearnPlan } from "../learn-plan";
 import { MicButton, useMic } from "../mic";
+import { Diagram } from "../diagram";
 import { InlineProse, Prose } from "../prose";
 import { Bars, Icon } from "../icons";
-import { Tint } from "../root";
+import { Tint, useLockedIn } from "../root";
 import { SlidePage } from "../slide-page";
 
 type Panel = "plan" | "slide" | null;
+
+/** The look a picture the tutor had made is shown in (v4.1, V-117): the student's mode and this module's colour. */
+const PictureLook = createContext<{ mode: LookMode; accent: ModuleColour | null }>({ mode: "light", accent: null });
+
+/** A picture the tutor had drawn. Made in LockedIn's colours, it takes the student's look; made in its own, it is shown as it is, on white. */
+function Visual({ svg }: { svg: string }) {
+	const look = useContext(PictureLook);
+	return <span data-look={pictureUsesLook(svg) || undefined}><SvgImage svg={pictureInLook(svg, look.mode, look.accent)} /></span>;
+}
 
 /** A demo the tutor built, in a frame that can run scripts and reach nothing else. */
 function Demo({ title, html }: { title: string; html: string }) {
 	const frame = useRef<HTMLIFrameElement>(null);
 	const [height, setHeight] = useState(320);
-	const doc = useMemo(() => learnDemoDoc(html), [html]);
+	const look = useContext(PictureLook);
+	const doc = useMemo(() => learnDemoDoc(pictureInLook(html, look.mode, look.accent)), [html, look.mode, look.accent]);
 	useEffect(() => {
 		const onMessage = (e: MessageEvent) => {
 			if (!frame.current || e.source !== frame.current.contentWindow) return;
@@ -42,22 +53,26 @@ function Demo({ title, html }: { title: string; html: string }) {
 		window.addEventListener("message", onMessage);
 		return () => window.removeEventListener("message", onMessage);
 	}, []);
-	return <iframe ref={frame} title={title || "Something to try"} sandbox="allow-scripts" srcDoc={doc} style={{ height }} />;
+	return <iframe ref={frame} title={title || "Something to try"} sandbox="allow-scripts" srcDoc={doc} style={{ height }} data-look={pictureUsesLook(html) || undefined} />;
 }
 
-function Item({ item, plan, onSlide, onCorrect, busy }: { item: LearnItem; plan: SessionView["learn"]; onSlide: (n: number) => void; onCorrect?: (title: string, level: "solid" | "shaky" | "notyet") => void; busy?: boolean }) {
+function Item({ item, plan, onSlide, onCorrect, busy, beside }: { item: LearnItem; plan: SessionView["learn"]; onSlide: (n: number) => void; onCorrect?: (title: string, level: "solid" | "shaky" | "notyet") => void; busy?: boolean; /** Beside the open question: an answer's picture is drawn in the lesson instead (v4.1, V-116). */ beside?: boolean }) {
 	switch (item.type) {
 		case "tutor":
 			return <Prose text={item.text} onSlide={onSlide} />;
 		case "you":
 			return <div className="li-you"><b>{LEARN_COPY.you}:</b> {item.text}</div>;
-		case "aside":
+		case "aside": {
+			// Beside the question there is no room for a picture: the words stay here and the picture is in the lesson, full width.
+			const { words, pictures } = beside ? splitAnswerPictures(item.answer) : { words: item.answer, pictures: [] };
 			return (
 				<div className="li-stack" style={{ gap: 8 }}>
 					<div className="li-you"><b>{LEARN_COPY.you}:</b> {item.ask}</div>
-					<Prose text={item.answer} onSlide={onSlide} />
+					{words ? <Prose text={words} onSlide={onSlide} /> : null}
+					{pictures.length ? <span className="li-small li-muted">{LEARN_COPY.asidePicture}</span> : null}
 				</div>
 			);
+		}
 		case "plan":
 			return plan?.plan ? (
 				<div className="li-answered">
@@ -73,7 +88,7 @@ function Item({ item, plan, onSlide, onCorrect, busy }: { item: LearnItem; plan:
 		case "visual":
 			return (
 				<figure className="li-artifact" style={{ margin: 0 }}>
-					<SvgImage svg={item.svg} />
+					<Visual svg={item.svg} />
 					<figcaption className="li-small li-muted">{item.notes ? `${item.notes} · ` : ""}{LEARN_COPY.madeBy}</figcaption>
 				</figure>
 			);
@@ -135,6 +150,16 @@ export function LearnScreen({ id, view, reload, loadError }: { id: string; view:
 	const learn = view.learn!;
 	const q = view.status === "question" ? view.question : undefined;
 	const [panel, setPanel] = useState<Panel>(null);
+	const { appearance, scheme, moduleLook } = useLockedIn();
+	const moduleCode = view.lecture.module;
+	// A picture the tutor had made is shown in the student's look and this module's colour (v4.1, V-117).
+	const pictureLook = useMemo(() => ({ mode: (appearance.theme === "contrast" ? "contrast" : scheme) as LookMode, accent: moduleLook(moduleCode).colour }), [appearance.theme, scheme, moduleLook, moduleCode]);
+	// The newest picture asked for beside the question: brought into view once, when it arrives.
+	const askedRef = useRef<HTMLDivElement>(null);
+	const askedCount = view.learn!.step.filter((i) => i.type === "aside" && splitAnswerPictures(i.answer).pictures.length > 0).length;
+	useEffect(() => {
+		if (askedCount > 0) askedRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+	}, [askedCount]);
 	const [slide, setSlide] = useState<number | null>(null);
 	const [slides, setSlides] = useState<SlideSection[]>([]);
 	const [hasPdf, setHasPdf] = useState(false);
@@ -319,7 +344,9 @@ export function LearnScreen({ id, view, reload, loadError }: { id: string; view:
 	const pos = slidePosition(slides.map((x) => x.number), slide ?? cited);
 	const s = slides.find((x) => x.number === pos.number);
 	const items = learn.step.filter((i) => i.type !== "aside");
-	const asides = learn.step.filter((i) => i.type === "aside");
+	const asides = learn.step.filter((i): i is Extract<LearnItem, { type: "aside" }> => i.type === "aside");
+	// A picture asked for beside the question (v4.1, V-116) is drawn here in the lesson, full width, under what was asked.
+	const asked = asides.map((a) => ({ id: a.id, ask: a.ask, pictures: splitAnswerPictures(a.answer).pictures })).filter((a) => a.pictures.length > 0);
 	const talking = view.status === "question" || view.status === "reply" || view.status === "thinking";
 	// Where the session is (v3.1.1): finding the level, the plan, then for each idea a guess, the teaching and a check.
 	const stage = learnStage({ phase: learn.phase, status: view.status, question: q });
@@ -328,6 +355,7 @@ export function LearnScreen({ id, view, reload, loadError }: { id: string; view:
 	const label = !q || !stage || (q.kind === "ask" && !q.guess) ? null : { name: LEARN_COPY.stages[stage], note: stage === "check" ? (q.kind === "write" ? LEARN_COPY.stageNote.check : LEARN_COPY.stageNote.checkPick) : LEARN_COPY.stageNote[stage] };
 
 	return (
+		<PictureLook.Provider value={pictureLook}>
 		<Tint module={view.lecture.module}>
 			<div className="li-focus li-learn">
 				<div className="li-focus-top">
@@ -390,6 +418,12 @@ export function LearnScreen({ id, view, reload, loadError }: { id: string; view:
 									{items.map((it) => <Item key={`${it.type}-${it.id}`} item={it} plan={learn} onSlide={openSlide} busy={!!busy || view.status === "thinking"} onCorrect={(title, level) => void tell({ correct: { title, level } })} />)}
 									{/* A written answer is with the tutor: say so, so the wait reads as marking, not as nothing happening. */}
 									{view.status === "thinking" && items[0]?.type === "answered" && !!items[0].written && !items[0].options.length && !items[0].guess && !items[0].verdict ? <span className="li-small li-muted" role="status">{LEARN_COPY.marking}</span> : null}
+									{asked.map((a) => (
+										<div key={a.id} className="li-stack li-asked" style={{ gap: 8 }} ref={a.id === asked.at(-1)?.id ? askedRef : undefined}>
+											<div className="li-you"><b>{LEARN_COPY.youAsked}:</b> {a.ask}</div>
+											{a.pictures.map((source, i) => <Diagram key={i} source={source} />)}
+										</div>
+									))}
 								</div>
 
 								{view.status === "done" ? (
@@ -485,7 +519,7 @@ export function LearnScreen({ id, view, reload, loadError }: { id: string; view:
 											</>
 										) : null}
 										{hint ? <div className="li-note" role="note"><b>Hint:</b> {hint}</div> : null}
-										{asides.map((it) => <Item key={it.id} item={it} plan={learn} onSlide={openSlide} />)}
+										{asides.map((it) => <Item key={it.id} item={it} plan={learn} onSlide={openSlide} beside />)}
 										<div className="li-row">
 											{view.canHint ? <button type="button" className="li-btn" onClick={askHint} disabled={!!busy || !!hint}><Icon.question />{busy === "hint" ? "Thinking…" : "Hint"}</button> : null}
 											{(q.kind === "quiz" || (q.kind === "write" && !q.guess)) && learn.phase !== "probe" ? <button type="button" className="li-btn" onClick={showMe} disabled={!!busy}><Icon.eye />{busy === "show" ? "Getting it…" : "Show me first"}</button> : null}
@@ -523,5 +557,6 @@ export function LearnScreen({ id, view, reload, loadError }: { id: string; view:
 				</div>
 			</div>
 		</Tint>
+		</PictureLook.Provider>
 	);
 }

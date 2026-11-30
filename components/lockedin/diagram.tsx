@@ -8,7 +8,8 @@
  * contrast). Mermaid is loaded only when such a diagram appears. If a
  * diagram can't be drawn, its source is shown with a short note instead.
  * Tap to enlarge. A box-and-arrow diagram that carries steps or a gap is
- * a picture that builds up (v3.2, picture.tsx).
+ * a picture that builds up (v3.2, picture.tsx), unless it is asked for
+ * still (v4.1): then it is shown whole.
  */
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -19,12 +20,12 @@ import { useLockedInOptional } from "./root";
 
 let renders = 0;
 
-export function Diagram({ source }: { source: string }) {
+export function Diagram({ source, still }: { source: string; /** Shown whole, with no guess and no steps (v4.1, V-118: the map's side panel). */ still?: boolean }) {
 	// Plain boxes and arrows: LockedIn draws it, with the same rule and the same blocks as the concept map.
 	const flow = parseSimpleFlow(source);
 	if (flow) {
-		// With steps or a gap written into it, the picture builds up (v3.2). Without, it is shown whole, as before.
-		if (parsePictureScript(source, flow.nodes.map((n) => n.id))) return <figure className="li-diagram"><SteppedPicture source={source} /></figure>;
+		// With steps or a gap written into it, the picture builds up (v3.2). Without, or where it is asked for still, it is shown whole.
+		if (!still && parsePictureScript(source, flow.nodes.map((n) => n.id))) return <figure className="li-diagram"><SteppedPicture source={source} /></figure>;
 		return (
 			<figure className="li-diagram">
 				<BlocksMap nodes={flow.nodes} edges={flow.edges} label="Diagram" block={(n, { style }) => <div key={n.id} className="li-idea plain" style={style}><b>{n.label}</b></div>} />

@@ -392,7 +392,8 @@ export const PICTURE_RULES = {
 
 /** The words on a picture that builds up (v3.2). A guess is never marked, and never red. */
 export const PICTURE_COPY = {
-	gapHead: "Guess",
+	/** One of his four words (V-113): the gap is a prediction. */
+	gapHead: "Predict",
 	gapNote: "Before it builds up · nothing is marked",
 	showMe: "Show me instead",
 	yes: "Yes.",
@@ -493,6 +494,9 @@ export const LEARN_COPY = {
 	making: { visual: "Drawing this for you, about a minute. Carry on.", demo: "Building something you can try, about a minute. Carry on.", research: "Looking this up. Carry on." },
 	failed: { visual: "The picture didn't work this time.", demo: "The demo didn't work this time.", research: "The look-up didn't come back." },
 	madeBy: "Made by your AI tutor",
+	/** A picture asked for beside a question (v4.1, V-116) is drawn in the lesson, where there is room; the question card says so. */
+	asidePicture: "The picture is in the lesson.",
+	youAsked: "You asked",
 	sources: "Sources",
 	guessed: "Your guess",
 	guessAnswer: "The answer",
