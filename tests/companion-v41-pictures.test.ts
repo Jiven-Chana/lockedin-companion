@@ -92,10 +92,12 @@ describe("a picture asked for beside a question is shown in the lesson (V-116)",
 describe("what the tutor and the helper are told (V-115, V-116)", () => {
 	it("the tutor draws for each idea that has parts, always with one gap, and keeps its own prediction", () => {
 		const method = prompt("teacher/05-method.md");
-		assert.match(method, /A picture for every idea that has parts/);
+		assert.match(method, /A picture for every idea that has parts\. This is a rule, not a choice\./);
+		assert.match(method, /the teaching of an idea that has parts includes its picture/, "it is part of the loop, not a note beside it");
+		assert.match(method, /A `visual` or a `demo` does not stand in for it/, "seen with Claude Sonnet: it used a demo and drew nothing");
 		assert.match(method, /exactly one `%% gap` line/);
 		assert.match(method, /as well as your `predict` question, never instead of it/);
-		assert.match(method, /An idea that is a calculation, a definition or a single fact gets no picture/);
+		assert.match(method, /Only an idea that is one calculation, one definition or one fact gets no picture/);
 	});
 
 	it("the tutor makes what the helper promised", () => {

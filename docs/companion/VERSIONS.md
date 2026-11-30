@@ -639,7 +639,7 @@ Jiven, 29 Nov: "the visualisations and the interactive diagrams we settled on do
 - The cut, spill and overlap probe on Learn and on a lecture page at ten windows from 735 x 600 to 1920 x 1000: nothing cut, nothing spilling, no sideways scroll, no errors in the console.
 
 ### Not checked, and what is not changed
-- High contrast on screen (the swap is tested, not looked at). A demo (`demo`) in the student's look: the same swap, never run with the real tutor. Safari and Firefox.
+- High contrast on screen (the swap is tested, not looked at). A demo in dark or high contrast (one was made and shown in light, in the packaged app). Safari and Firefox.
 - A picture's lettering stays a plain sans-serif (V-117).
 - In the map's narrow side panel the still picture is drawn as the app draws any diagram in a narrow place: the blocks in order, each stepped in from the one before, without arrows.
 - A picture that builds up still keeps the height of the finished picture from its first step, so a tall one starts with empty space under it (as approved in v3.2).
@@ -660,8 +660,16 @@ Jiven, 29 Nov: "I want to investigate whether a user could sign in with claude, 
 - **For real, on Jiven's Mac** (Claude Code 2.1.332, his Max plan; a copy of his installed data with no ChatGPT sign-in): found and signed in; "connect" switched it on. A Learn session through it, 4 calls: the plan in 17 seconds, a teaching step with slide references, a written check that was marked, and the helper's three-step picture asked for mid-question. One unit's study pack regenerated in 97 seconds (map and explainers by Sonnet, questions by Haiku: 14 questions, 5 explainers, 2 dropped).
 - **In Chrome:** the first-run screen with the button at six windows from 735 x 600 to 1920 x 1000; the three other states (not installed, signed out, too old) by changing the server's answer on its way to the page; Me with it connected. Nothing cut or spilling, no errors in the console.
 
+### The packaged app, and what it found (30 Nov)
+Built on Jiven's Mac as `4.1.0-rc.1` and run with its own data folder (a copy of his installed v4.0.0 data, no ChatGPT sign-in), driven through its own window.
+- It seeded the copied data on its first start, so an installed v4.0 gets the new instructions when it updates.
+- Me → "Use Claude Code": found 2.1.332, signed in, Max plan; one press connected and chose Sonnet and Haiku.
+- A Learn session through Claude Code, 6 calls: the plan; mid-question the helper's three-step picture, drawn 687 px wide in the lesson with "The picture is in the lesson." beside the question; asked for a plotted graph, "I can't plot that here. Your tutor will make it as soon as you've answered the open question."; after the answer the tutor had a **demo** built (a two-peaked density with "Draw 20 samples"), tested by the app's own hidden browser, in all five of LockedIn's colours.
+- The map's side panel: 1,026 px tall, four blocks, no guess, no steps. No error in the app's log.
+- **Found: Claude Sonnet did not draw.** It taught the generator and the discriminator, two ideas with parts, with no picture; for the first it leaned on the demo it had just made. The rule was made firmer ("This is a rule, not a choice", part of the loop, and a `visual` or a `demo` does not stand in for it). On the next idea with parts Sonnet then drew a three-step picture with a note on a block and a gap. Seen once for each model, which is thin: how often each model keeps the rule over a whole session is not measured.
+
 ### Not checked for Claude Code
 - A computer that really has no Claude Code, or one signed out (the states were stood in for, as above). Windows and Linux, where the CLI is found in other places. Pro and Free plans, and their limits on a long session.
-- A plotted picture or a demo made through Claude Code. A whole first run from the button to the first session, in the packaged app.
+- A plotted picture (`visual`) through Claude Code; a demo was. A whole first run from the button to the first session, in the packaged app.
 - **For the group:** running Claude Code inside a product needs Anthropic's Commercial Terms accepted. The engine's own note stands: this route was built against a stand-in for the CLI, and nothing certifies it with Anthropic.
 - The first-run title still says "Sign in with ChatGPT" above both buttons.
