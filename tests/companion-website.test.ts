@@ -189,6 +189,12 @@ describe("the deploy workflow", () => {
 		assert.match(wf, /paths: \["website\/\*\*", "\.github\/workflows\/website\.yml"\]/);
 		assert.match(wf, /release:\n\s+types: \[published\]/);
 	});
+	// The rebuild for v4.0.0 was refused: a release runs from its tag, and only main may deploy to Pages (29 Nov 2026).
+	it("a published release starts the build again from main, and builds nothing from the tag", () => {
+		assert.match(wf, /from-release:\n[\s\S]*if: github\.event_name == 'release'[\s\S]*actions: write[\s\S]*gh workflow run website\.yml --repo "\$GITHUB_REPOSITORY" --ref main/);
+		assert.match(wf, /\n {2}build:\n {4}name: Build the site\n {4}if: github\.event_name != 'release'/);
+		assert.match(wf, /\n {2}deploy:\n[\s\S]*needs: build/);
+	});
 	it("builds with the build script and deploys to Pages", () => {
 		assert.match(wf, /node website\/build\.mjs --out _site/);
 		assert.match(wf, /actions\/deploy-pages@/);
