@@ -673,3 +673,15 @@ Built on Jiven's Mac as `4.1.0-rc.1` and run with its own data folder (a copy of
 - A plotted picture (`visual`) through Claude Code; a demo was. A whole first run from the button to the first session, in the packaged app.
 - **For the group:** running Claude Code inside a product needs Anthropic's Commercial Terms accepted. The engine's own note stands: this route was built against a stand-in for the CLI, and nothing certifies it with Anthropic.
 - The first-run title still says "Sign in with ChatGPT" above both buttons.
+
+### The release (30 Nov 2026, about 02:10)
+- Three pull requests into `main`, each with CI green and squash-merged: #34 (the cost patch, pictures in Learn, the map panel), #35 (Claude Code, and the firmer picture rule), #36 (the version). PR #33 (a release rebuilds the website) was merged first.
+- Tag `v4.1.0` on `main` after its own green run. "Desktop release" built the four installers and "Verify draft release" passed on the draft's 11 files.
+- **The draft was tried before publishing:** its Apple Silicon app (4.1.0, `com.lockedin.companion`, signature verifies) opened on a copy of Jiven's v4.0.0 data with all 31 units, wrote the new instructions into that copy, drew the map panel with no guess, and found Claude Code.
+- Published as the latest release. The four update feeds answer 4.1.0, the four installers download, and the website was rebuilt by the release itself and shows 4.1.0 with its notes.
+- **An installed 4.0.0 is offered the update:** a copy of the published 4.0.0 app, run from a folder of its own with its own data, found 4.1.0, downloaded and checked it in about 30 seconds, showed "Version 4.1.0 is ready. Restart to update" on Today, and on quitting replaced itself with 4.1.0.
+- Its first check, 26 seconds after publishing, said "up to date": GitHub's address for "the latest release" had not caught up yet. A copy that is open checks again within a day, and any copy checks when it starts.
+
+### Not checked for the release
+- "Restart to update" pressed in an installed copy (the swap was done by quitting). Jiven's own installed 4.0.0, which checks next when it starts or about 13:05 on 30 Nov.
+- The Intel Mac, Windows and Linux installers and their updates: built and verified as files, never run by a person.
