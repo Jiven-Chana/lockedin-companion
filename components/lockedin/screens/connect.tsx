@@ -16,8 +16,11 @@ import {
 	KEY_PROVIDERS,
 	PROVIDER_LABEL,
 	SLOT_META,
+	claudeCodeStep,
+	claudePlanLabel,
 	slotCandidates,
 	type CatalogModel,
+	type ClaudeCodeStep,
 	type KeyProvider,
 	type SlotChoices,
 	type ThinkingLevel,
@@ -30,7 +33,29 @@ type Slot = (typeof SLOTS)[number];
 const LOGIN_TIMEOUT_MS = 180_000;
 
 function price(m: CatalogModel) {
-	return m.cost ? ` · $${m.cost.input}/$${m.cost.output} per M tokens` : m.provider === "chatgpt" ? " · included in ChatGPT" : "";
+	return m.cost ? ` · $${m.cost.input}/$${m.cost.output} per M tokens` : m.provider === "chatgpt" ? " · included in ChatGPT" : m.provider === "claude-code" ? " · on your Claude plan" : "";
+}
+
+/**
+ * Claude Code as a way to connect (v4.1, V-119): what to do first, in three steps, or the one thing that is wrong,
+ * and "Check again". LockedIn never opens a Claude sign-in page: signing in is done in Claude Code itself.
+ */
+function ClaudeCodeSteps({ step, plan, busy, onUse, onCheck }: { step: ClaudeCodeStep; plan: string | null; busy: string | null; onUse: () => void; onCheck: () => void }) {
+	const c = CONNECT_COPY.claudeCode;
+	return (
+		<div className="li-note li-stack" style={{ gap: 8 }}>
+			<b>{c.title}</b>
+			{step === "install" ? <ol className="li-small" style={{ margin: 0, paddingLeft: 22 }}>{c.steps.map((t) => <li key={t}>{t}</li>)}</ol> : null}
+			{step === "signin" || step === "update" ? <span>{c.blocker[step]}</span> : null}
+			{step === "ready" || step === "connected" ? <span>{c.signedIn(plan)}</span> : null}
+			<span className="li-small li-muted">{c.costs}</span>
+			<div className="li-row" style={{ gap: 10 }}>
+				{step === "ready" ? <button type="button" className="li-btn primary" onClick={onUse} disabled={!!busy}>{busy === "claude" ? c.connecting : c.button}</button> : null}
+				{step !== "ready" && step !== "connected" ? <button type="button" className="li-btn" onClick={onCheck} disabled={!!busy}>{busy === "claude-check" ? c.checking : c.check}</button> : null}
+				{step === "install" || step === "update" ? <a className="li-link li-small" style={{ textDecoration: "underline" }} href={c.installUrl} target="_blank" rel="noreferrer">{c.installLabel}</a> : null}
+			</div>
+		</div>
+	);
 }
 
 /** Rejects when the check takes longer than CONNECT_RULES.statusTimeoutMs, so the screen can say so and offer another try (v1.0 D-1). */
@@ -49,6 +74,8 @@ export function ConnectAi({ onReadyChange, onStatus, variant = "onboarding" }: {
 	const [keyProvider, setKeyProvider] = useState<KeyProvider>("anthropic");
 	const [key, setKey] = useState("");
 	const [showKey, setShowKey] = useState(false);
+	/** Under "Use another AI account": the API-key form, or Claude Code's steps (v4.1). */
+	const [other, setOther] = useState<"key" | "claude">("key");
 	const [missing, setMissing] = useState<string[]>([]);
 	const polling = useRef<number | null>(null);
 	/** The first run chooses the models once, by itself. */
@@ -150,6 +177,8 @@ export function ConnectAi({ onReadyChange, onStatus, variant = "onboarding" }: {
 	}, [needsModels]);
 
 	const disconnect = (provider: string) => run("disconnect", async () => apply(await lockedIn.ai.disconnect(provider)));
+	const useClaude = () => run("claude", async () => apply(await lockedIn.ai.claudeCode("connect")));
+	const checkClaude = () => run("claude-check", async () => apply(await lockedIn.ai.claudeCode("check")));
 	const setBackground = (enabled: boolean) => run("consent", async () => apply((await lockedIn.ai.chatgpt("consent", enabled)).status));
 
 	if (!status) {
@@ -159,10 +188,32 @@ export function ConnectAi({ onReadyChange, onStatus, variant = "onboarding" }: {
 	}
 
 	const connected = status.provider !== null;
+	// Claude Code (v4.1): absent in a build that cannot tell, and then nothing about it is shown.
+	const claude = status.claudeCode ? claudeCodeStep(status.claudeCode) : null;
+	const claudePlan = status.claudeCode?.plan ?? null;
+	const claudeOn = !!status.claudeCode?.enabled;
 	const connections = [
 		...(status.chatgpt.connected ? [{ id: "chatgpt", label: `ChatGPT${status.chatgpt.email ? ` (${status.chatgpt.email})` : ""}` }] : []),
 		...KEY_PROVIDERS.filter((p) => status.keys[p]).map((p) => ({ id: p, label: `${PROVIDER_LABEL[p]} API key` })),
+		...(claudeOn ? [{ id: "claude-code", label: `${PROVIDER_LABEL["claude-code"]}${claudePlanLabel(claudePlan) ? ` (${claudePlanLabel(claudePlan)} plan)` : ""}` }] : []),
 	];
+	// Switched on, and since then signed out, removed or too old: the one thing to do, with "Check again".
+	const claudeGone = claudeOn && claude !== null && claude !== "connected" ? <ClaudeCodeSteps step={claude} plan={claudePlan} busy={busy} onUse={useClaude} onCheck={checkClaude} /> : null;
+	// Found and signed in: a second big button, one press (his decision, 30 Nov). Otherwise it sits with the other accounts.
+	const claudeButton = !claudeOn && claude === "ready" ? (
+		<div className="li-stack" style={{ gap: 4, alignSelf: "flex-start" }}>
+			<button type="button" className="li-btn big" style={{ alignSelf: "flex-start" }} onClick={useClaude} disabled={!!busy}>{busy === "claude" ? CONNECT_COPY.claudeCode.connecting : CONNECT_COPY.claudeCode.button}</button>
+			<span className="li-small li-muted">{CONNECT_COPY.claudeCode.signedIn(claudePlan)}. {CONNECT_COPY.claudeCode.costs}</span>
+		</div>
+	) : null;
+	const claudeOther = !claudeOn && claude !== null && claude !== "ready";
+	const otherTabs = claudeOther ? (
+		<div role="tablist" aria-label="Another AI account" className="li-seg" style={{ alignSelf: "flex-start" }}>
+			<button type="button" role="tab" aria-selected={other === "key"} onClick={() => setOther("key")}>API key</button>
+			<button type="button" role="tab" aria-selected={other === "claude"} onClick={() => setOther("claude")}>{PROVIDER_LABEL["claude-code"]}</button>
+		</div>
+	) : null;
+	const claudeSteps = claudeOther && other === "claude" && claude ? <ClaudeCodeSteps step={claude} plan={claudePlan} busy={busy} onUse={useClaude} onCheck={checkClaude} /> : null;
 	const dirty = JSON.stringify(draft) !== JSON.stringify(status.slots);
 	const allPicked = SLOTS.every((s) => draft[s]);
 
@@ -185,6 +236,8 @@ export function ConnectAi({ onReadyChange, onStatus, variant = "onboarding" }: {
 				) : null}
 				{busy === "chatgpt" ? <button type="button" className="li-link li-small" style={{ alignSelf: "flex-start" }} onClick={() => void lockedIn.ai.chatgpt("cancel")}>Cancel sign-in</button> : null}
 				{!status.chatgpt.available && !connected ? <span className="li-small li-muted">ChatGPT sign-in isn&apos;t available in this build yet. Use another AI account.</span> : null}
+				{!connected && busy !== "chatgpt" ? claudeButton : null}
+				{claudeGone}
 				{busy === "auto" ? <span className="li-small li-muted" aria-live="polite">{SETUP_COPY.signIn.choosing}</span> : null}
 				{needsConsent ? (
 					<div className="li-row li-note" style={{ gap: 12 }}>
@@ -193,7 +246,9 @@ export function ConnectAi({ onReadyChange, onStatus, variant = "onboarding" }: {
 					</div>
 				) : null}
 				{!connected && !showKey && busy !== "chatgpt" ? <button type="button" className="li-link li-small" style={{ alignSelf: "flex-start" }} onClick={() => setShowKey(true)}>{SETUP_COPY.signIn.other}</button> : null}
-				{!connected && showKey ? (
+				{!connected && showKey ? otherTabs : null}
+				{!connected && showKey ? claudeSteps : null}
+				{!connected && showKey && !claudeSteps ? (
 					<div className="li-row" style={{ gap: 8, alignItems: "flex-end" }}>
 						<label className="li-stack" style={{ gap: 4 }}>
 							<span className="li-small">Provider</span>
@@ -245,8 +300,14 @@ export function ConnectAi({ onReadyChange, onStatus, variant = "onboarding" }: {
 					</label>
 				) : null}
 
+				{claudeButton}
+				{claudeGone}
+				{showKey ? otherTabs : null}
+				{showKey ? claudeSteps : null}
 				{!showKey ? (
-					<button type="button" className="li-btn" style={{ alignSelf: "flex-start" }} onClick={() => setShowKey(true)}>Use an API key</button>
+					<button type="button" className="li-btn" style={{ alignSelf: "flex-start" }} onClick={() => setShowKey(true)}>{claudeOther ? SETUP_COPY.signIn.other : "Use an API key"}</button>
+				) : claudeSteps ? (
+					<button type="button" className="li-btn" style={{ alignSelf: "flex-start" }} onClick={() => setShowKey(false)}>Cancel</button>
 				) : (
 					<div className="li-row" style={{ gap: 8, alignItems: "flex-end" }}>
 						<label className="li-stack" style={{ gap: 4 }}>

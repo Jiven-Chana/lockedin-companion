@@ -317,6 +317,8 @@ export const lockedIn = {
 		setModels: (slots: SlotChoices) => api<AiFullStatus>("/ai/models", { method: "PUT", body: slots }),
 		chooseForMe: (provider?: string) => api<AiFullStatus & { missing: string[]; saved: boolean }>("/ai/models/auto", { body: provider ? { provider } : {} }),
 		voice: (key: string | null) => api<AiFullStatus>("/ai/voice", { body: { key } }),
+		/** Claude Code on this computer (v4.1): look again, or switch it on and choose its models. */
+		claudeCode: (op: "check" | "connect") => api<AiFullStatus>("/ai/claude-code", { body: { op } }),
 		/** Signing out of ChatGPT in the desktop app is the shell's to do first; then the server clears what used it. */
 		disconnect: async (provider: string) => {
 			if (provider === "chatgpt") await shellControl("logout");

@@ -8,9 +8,11 @@
  * the pure rules from src/core/companion/models.ts.
  */
 
+import { CONNECT_COPY } from "../../core/companion/policy.ts";
 import {
 	aiReadiness,
 	chooseModels,
+	claudeCodeStep,
 	KEY_PROVIDERS,
 	PROVIDER_LABEL,
 	validateSlotChoices,
@@ -18,6 +20,7 @@ import {
 	type AiProvider,
 	type AiStatus,
 	type CatalogModel,
+	type ClaudeCodeFacts,
 	type KeyProvider,
 	type SlotChoices,
 } from "../../core/companion/models.ts";
@@ -44,7 +47,20 @@ export interface AiPort {
 	/** Check the key can mint a dictation token (it needs Member permission), then save it. */
 	saveVoiceKey(value: string): Promise<{ ok: true } | { ok: false; error: string }>;
 	deleteVoiceKey(): void;
+	/** Claude Code (v4.1, V-119). The engine's switch: a settings read, nothing started. */
+	claudeCodeEnabled?(): boolean;
+	/**
+	 * What can be told about the student's Claude Code at no AI usage. It starts the CLI twice (its version, its
+	 * sign-in), so an answer up to `maxAgeMs` old is reused; 0 asks afresh.
+	 */
+	claudeCode?(maxAgeMs: number): Promise<ClaudeCodeFacts>;
+	/** Turn the engine's switch on or off. Never signs the student in or out of Claude Code. */
+	setClaudeCode?(enabled: boolean): void;
 }
+
+/** The connect screen asks afresh, within a few seconds; the status every page asks for reuses an answer for five minutes. */
+const CLAUDE_FRESH_MS = 15_000;
+const CLAUDE_REMEMBERED_MS = 300_000;
 
 /** One cheap request with the key; resolves to an error message, or null when the key works. */
 export type KeyVerifier = (provider: KeyProvider, key: string) => Promise<string | null>;
@@ -81,14 +97,57 @@ export class CompanionAi {
 		private readonly onReady: (ready: boolean) => void = () => {},
 	) {}
 
-	/** The connection, the slots and whether sessions can run, plus the catalogue to pick from. */
-	async status(): Promise<AiStatus & { catalog: CatalogModel[] }> {
+	/**
+	 * The connection, the slots and whether sessions can run, plus the catalogue to pick from.
+	 * `probe` is the connect screen asking: it looks at Claude Code even while it is switched off. Every other
+	 * caller (each page's health check) looks only once it is on, and then seldom.
+	 */
+	async status(opts: { probe?: boolean; fresh?: boolean } = {}): Promise<AiStatus & { catalog: CatalogModel[] }> {
+		const claudeCode = await this.claudeFacts(opts);
 		const [chatgpt, catalog] = await Promise.all([this.port.chatgptStatus(), this.port.catalog()]);
 		const keys = this.port.keysPresent();
 		const slots = this.port.slots();
-		const readiness = aiReadiness({ chatgpt, keys, slots, catalog });
+		const readiness = aiReadiness({ chatgpt, keys, slots, catalog, ...(claudeCode ? { claudeCode } : {}) });
 		this.onReady(readiness.ready);
-		return { chatgpt, keys, slots, catalog, ...readiness, voice: this.port.voiceKeyPresent() };
+		return { chatgpt, keys, ...(claudeCode ? { claudeCode } : {}), slots, catalog, ...readiness, voice: this.port.voiceKeyPresent() };
+	}
+
+	private async claudeFacts(opts: { probe?: boolean; fresh?: boolean }): Promise<ClaudeCodeFacts | undefined> {
+		if (!this.port.claudeCode) return undefined;
+		const on = this.port.claudeCodeEnabled?.() ?? false;
+		if (!opts.probe && !on) return undefined;
+		try {
+			return await this.port.claudeCode(opts.fresh ? 0 : opts.probe ? CLAUDE_FRESH_MS : CLAUDE_REMEMBERED_MS);
+		} catch {
+			return undefined;
+		}
+	}
+
+	/**
+	 * Claude Code (v4.1, V-119). `check` looks again and changes nothing. `connect` switches the engine's opt-in on
+	 * and chooses the models, only when Claude Code is on the computer, new enough and signed in. LockedIn never
+	 * signs anyone in: that is done in Claude Code itself.
+	 */
+	async claudeCode(op: unknown) {
+		if (op !== "connect" && op !== "check") throw badRequest("op must be connect or check");
+		if (!this.port.claudeCode || !this.port.setClaudeCode) throw new CompanionError("not_available", 409, CONNECT_COPY.claudeCode.unavailable);
+		if (op === "check") return this.status({ probe: true, fresh: true });
+		const facts = await this.port.claudeCode(0);
+		const step = claudeCodeStep({ ...facts, enabled: true });
+		if (step !== "connected") {
+			const says = CONNECT_COPY.claudeCode.blocker[step as "install" | "signin" | "update"];
+			this.log("ai_error", { provider: "claude-code", op: "connect", message: says });
+			throw new CompanionError(`claude_code_${step}`, 409, says);
+		}
+		this.port.setClaudeCode(true);
+		const picked = chooseModels("claude-code", await this.port.catalog());
+		const written = picked.missing.length === 0 ? this.port.writeSlots(picked.slots) : { ok: false as const, error: CONNECT_COPY.claudeCode.unavailable };
+		if (!written.ok) {
+			this.port.setClaudeCode(false);
+			throw new CompanionError("models_invalid", 400, written.error);
+		}
+		this.log("ai_connected", { provider: "claude-code", via: "cli", plan: facts.plan, models: summary(picked.slots) });
+		return this.status({ probe: true });
 	}
 
 	/** Cached-free readiness for the engine default and /health. */
@@ -103,7 +162,7 @@ export class CompanionAi {
 		if (result.error) this.log("ai_error", { provider: "chatgpt", op, message: result.error });
 		if (op === "logout") this.afterDisconnect("chatgpt");
 		if (op === "consent") this.log(fields.enabled ? "ai_connected" : "ai_error", { provider: "chatgpt", backgroundUse: fields.enabled });
-		return { ...result, status: await this.status() };
+		return { ...result, status: await this.status({ probe: true }) };
 	}
 
 	/** Save and check an API key. A key the provider refuses is not kept. */
@@ -122,19 +181,19 @@ export class CompanionAi {
 			throw new CompanionError("key_rejected", 400, saved.error);
 		}
 		this.log("ai_connected", { provider: p, via: "key" });
-		return this.status();
+		return this.status({ probe: true });
 	}
 
 	/** Me → Voice (F-116): save a Deepgram key, or remove it ({ key: null }). */
 	async voice(key: unknown) {
 		if (key === null) {
 			this.port.deleteVoiceKey();
-			return this.status();
+			return this.status({ probe: true });
 		}
 		if (typeof key !== "string" || !key.trim()) throw badRequest("paste your Deepgram key");
 		const r = await this.port.saveVoiceKey(key.trim());
 		if (!r.ok) throw new CompanionError("key_rejected", 400, r.error);
-		return this.status();
+		return this.status({ probe: true });
 	}
 
 	/** Write the student's picks for all three slots. */
@@ -147,12 +206,12 @@ export class CompanionAi {
 		const written = this.port.writeSlots(choices);
 		if (!written.ok) throw new CompanionError("models_invalid", 400, written.error);
 		this.log("ai_connected", { provider: choices.strong!.model.provider, via: "models", models: summary(choices), auto: false });
-		return this.status();
+		return this.status({ probe: true });
 	}
 
 	/** "Choose for me": fill the slots from the curated list for one connected provider. */
 	async chooseForMe(provider: unknown) {
-		const status = await this.status();
+		const status = await this.status({ probe: true });
 		const p = (typeof provider === "string" ? provider : status.provider) as AiProvider | null;
 		if (!p) throw new CompanionError("not_connected", 409, "Connect your AI first.");
 		const picked = chooseModels(p, status.catalog);
@@ -162,7 +221,7 @@ export class CompanionAi {
 		const written = this.port.writeSlots(picked.slots);
 		if (!written.ok) throw new CompanionError("models_invalid", 400, written.error);
 		this.log("ai_connected", { provider: p, via: "models", models: summary(picked.slots), auto: true });
-		return { ...(await this.status()), missing: [] as ModelSlot[], saved: true };
+		return { ...(await this.status({ probe: true })), missing: [] as ModelSlot[], saved: true };
 	}
 
 	/** Disconnect one provider (sign out of ChatGPT, or delete a key) and clear slots that used it. */
@@ -171,9 +230,12 @@ export class CompanionAi {
 			await this.port.chatgptControl("logout", {}, req);
 		} else if (typeof provider === "string" && (KEY_PROVIDERS as readonly string[]).includes(provider)) {
 			this.port.deleteKey(provider as KeyProvider);
-		} else throw badRequest("provider must be chatgpt, anthropic, openai or openrouter");
+		} else if (provider === "claude-code" && this.port.setClaudeCode) {
+			// The engine's switch only. The student stays signed in to Claude Code itself.
+			this.port.setClaudeCode(false);
+		} else throw badRequest("provider must be chatgpt, anthropic, openai, openrouter or claude-code");
 		this.afterDisconnect(provider);
-		return this.status();
+		return this.status({ probe: true });
 	}
 
 	private afterDisconnect(provider: string) {

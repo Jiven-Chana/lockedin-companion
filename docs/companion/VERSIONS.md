@@ -619,9 +619,9 @@ Jiven, 28 Nov: "we need to showcase the features, have it be real interactive an
 - The page loads the app's two typefaces from Google Fonts, which is a request to Google from the visitor's browser. Serving them from the site itself would avoid that.
 - Safari and Firefox; a screen reader; real photographs of the two system messages (they are drawings).
 
-## v4.1: pictures in Learn that show, a shorter map panel (30 Nov 2026)
+## v4.1: pictures in Learn that show, a shorter map panel, and Claude Code (30 Nov 2026)
 
-Jiven, 29 Nov: "the visualisations and the interactive diagrams we settled on do not show. When a user puts in a prompt to visualise something the learn session cannot deploy the visualisation, also it doesnt come up with A and C diagrams (settled in a previous release) … in the library, when you click on a block in a concept map a guess question pops up." Plan: [`v4.1-plan.md`](v4.1-plan.md). Decisions V-114 to V-118.
+Jiven, 29 Nov: "the visualisations and the interactive diagrams we settled on do not show. When a user puts in a prompt to visualise something the learn session cannot deploy the visualisation, also it doesnt come up with A and C diagrams (settled in a previous release) … in the library, when you click on a block in a concept map a guess question pops up." Plan: [`v4.1-plan.md`](v4.1-plan.md). Decisions V-114 to V-119.
 
 ### What it does
 - **A Learn session costs less** (V-114, his patch of 29 Nov, applied as it came): the tutor's model asks for the long prompt cache, and the tutor writes less. An install that chose its models earlier gets the cache on its next start.
@@ -645,3 +645,23 @@ Jiven, 29 Nov: "the visualisations and the interactive diagrams we settled on do
 - A picture that builds up still keeps the height of the finished picture from its first step, so a tall one starts with empty space under it (as approved in v3.2).
 - The tutor twice ended a turn on its feedback alone, so the student had to press "Carry on". Not new, not fixed.
 - Points 5 to 14 of [`v4.1-notes.md`](v4.1-notes.md) (slow study packs, "Plan my week", the starter map, the switch for update checks, dictation without a key, and the rest).
+
+### Claude Code as a way to connect (plan part D, V-119)
+Jiven, 29 Nov: "I want to investigate whether a user could sign in with claude, it would give it an extra route to onboard users." A "Sign in with Claude" button is not allowed by Anthropic's terms; a student's own Claude Code, unmodified and signed in with their own plan, is.
+
+- **What LockedIn can tell at no AI usage:** whether Claude Code is on the computer and new enough (the engine's check), and whether it is signed in and on which plan (`claude auth status`, of which only "signed in" and the plan's name are read).
+- **First run:** found and signed in, a second big button, "Use Claude Code", with "Signed in on this computer (Max plan)"; one press connects and chooses Sonnet for Strong and Vision and Haiku for Cheap. Otherwise it is a tab beside the API key under "Use another AI account": three steps, or the one thing that is wrong (signed out, too old), with "Check again".
+- **Me:** listed with the other connections, with Disconnect, which switches it off in LockedIn and never signs the student out of Claude Code.
+- Signed out, removed or grown too old afterwards: sessions stop with that reason.
+- The status every page asks for does not start Claude Code while it is switched off, and once it is on reuses an answer for five minutes.
+
+### How Claude Code was checked
+- 38 tests (`tests/companion-claude-code.test.ts`): the steps, the models, readiness, connect and disconnect, reading the CLI's answer (no e-mail address or organisation kept), the words.
+- **For real, on Jiven's Mac** (Claude Code 2.1.332, his Max plan; a copy of his installed data with no ChatGPT sign-in): found and signed in; "connect" switched it on. A Learn session through it, 4 calls: the plan in 17 seconds, a teaching step with slide references, a written check that was marked, and the helper's three-step picture asked for mid-question. One unit's study pack regenerated in 97 seconds (map and explainers by Sonnet, questions by Haiku: 14 questions, 5 explainers, 2 dropped).
+- **In Chrome:** the first-run screen with the button at six windows from 735 x 600 to 1920 x 1000; the three other states (not installed, signed out, too old) by changing the server's answer on its way to the page; Me with it connected. Nothing cut or spilling, no errors in the console.
+
+### Not checked for Claude Code
+- A computer that really has no Claude Code, or one signed out (the states were stood in for, as above). Windows and Linux, where the CLI is found in other places. Pro and Free plans, and their limits on a long session.
+- A plotted picture or a demo made through Claude Code. A whole first run from the button to the first session, in the packaged app.
+- **For the group:** running Claude Code inside a product needs Anthropic's Commercial Terms accepted. The engine's own note stands: this route was built against a stand-in for the CLI, and nothing certifies it with Anthropic.
+- The first-run title still says "Sign in with ChatGPT" above both buttons.

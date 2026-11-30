@@ -444,7 +444,7 @@ export interface Profile {
 	/** The student's IANA time zone, e.g. "Europe/London" (F-108): floating calendar times are read in it. */
 	timeZone?: string;
 	/** The AI connection at onboarding (v0.1 F-101). The live state is GET /api/companion/ai. */
-	ai?: { provider: "chatgpt" | "anthropic" | "openai" | "openrouter" | null; connectedAt?: string };
+	ai?: { provider: "chatgpt" | "anthropic" | "openai" | "openrouter" | "claude-code" | null; connectedAt?: string };
 	/**
 	 * The first run (v2.0, V-45): the step reached, so a closed tab reopens
 	 * there, and the week its blocks were suggested for. Absent on a profile
