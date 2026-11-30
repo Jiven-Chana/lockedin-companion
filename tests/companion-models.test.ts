@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 import {
 	aiReadiness,
 	chooseModels,
+	withSessionCache,
 	MODEL_PREFERENCES,
 	slotCandidates,
 	validateSlotChoices,
@@ -56,6 +57,14 @@ describe('"Choose for me"', () => {
 		const r = chooseModels("chatgpt", chatgptFull);
 		assert.equal(r.slots.strong?.thinkingLevel, "low");
 		assert.equal(r.slots.cheap?.thinkingLevel, undefined);
+	});
+
+	it("Strong asks for the long cache; the helpers keep their default (AI cost, 29 Nov)", () => {
+		const r = chooseModels("chatgpt", chatgptFull);
+		assert.equal(r.slots.strong?.cacheRetention, "long");
+		assert.equal(r.slots.cheap?.cacheRetention, undefined);
+		assert.equal(r.slots.vision?.cacheRetention, undefined);
+		assert.equal(withSessionCache({ strong: { model: { provider: "anthropic", id: "x" }, cacheRetention: "short" } }).strong?.cacheRetention, "short", "a choice already made is kept");
 	});
 
 	it("a level the model can't do is dropped, not sent", () => {

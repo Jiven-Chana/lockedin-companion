@@ -25,6 +25,7 @@ Each version records what it ships, how it works, what is missing, and the evide
 | **v3.1.1** | 28 Nov 2026 | branch `fix/v3.1.1`, tag `lockedin-v3.1.1` once merged | What using v3.1 showed: one plan that carries the check's levels, named stages in Learn, a unit's weeks as a range and changeable, an enlarged diagram that fills the window, maths ending in `\}` rendered, Speak beside every writing box | Part C of v3.1 |
 | **v3.2** | 28 Nov 2026 | branch `feat/v3.2`, tag `lockedin-v3.2` once merged | Pictures that build up: an explainer or a tutor's diagram arrives a step at a time in the Blocks look, with one block to guess first; chosen from four working designs | "Change it and see" and "Two cases compared"; old explainers stay still pictures |
 | **v4.0** | 29 Nov 2026 | tag `v4.0.0`, [release](https://github.com/Jiven-Chana/lockedin-companion/releases/tag/v4.0.0), [website](https://jiven-chana.github.io/lockedin-companion/); plan: [`v4.0-plan.md`](v4.0-plan.md) | The app students download: four faults on a fresh install fixed; a desktop app for macOS (Apple Silicon and Intel), Windows and Linux, unsigned; the relay's address and dictation built in; a release pipeline with updates; a download website on GitHub Pages | Signing (a Mac warning on first open, and Macs update by hand); the relay on a team account |
+| **v4.1** | 30 Nov 2026 | tag `v4.1.0`; plan: [`v4.1-plan.md`](v4.1-plan.md), [`DECISIONS.md`](DECISIONS.md) V-114 to V-119 | Pictures in Learn that show: the tutor draws a build-up picture with a block to predict for each idea that has parts; a picture asked for mid-question is shown in the lesson; plotted pictures take the student's look; the map's side panel shows a picture whole with no guess; a Learn session costs less | Points 3 and 5 to 14 of [`v4.1-notes.md`](v4.1-notes.md); Windows, Linux and Intel Mac installers never run by a person |
 
 ---
 
@@ -618,3 +619,29 @@ Jiven, 28 Nov: "we need to showcase the features, have it be real interactive an
 - The page loads the app's two typefaces from Google Fonts, which is a request to Google from the visitor's browser. Serving them from the site itself would avoid that.
 - Safari and Firefox; a screen reader; real photographs of the two system messages (they are drawings).
 
+## v4.1: pictures in Learn that show, a shorter map panel (30 Nov 2026)
+
+Jiven, 29 Nov: "the visualisations and the interactive diagrams we settled on do not show. When a user puts in a prompt to visualise something the learn session cannot deploy the visualisation, also it doesnt come up with A and C diagrams (settled in a previous release) … in the library, when you click on a block in a concept map a guess question pops up." Plan: [`v4.1-plan.md`](v4.1-plan.md). Decisions V-114 to V-118.
+
+### What it does
+- **A Learn session costs less** (V-114, his patch of 29 Nov, applied as it came): the tutor's model asks for the long prompt cache, and the tutor writes less. An install that chose its models earlier gets the cache on its next start.
+- **The tutor draws** (V-115): for each idea that has parts, one picture that builds up, with one block to predict first. The header on that block says "Predict".
+- **A picture asked for while a question is open** (V-116) is drawn by the quick helper and shown in the lesson, full width; the question card says "The picture is in the lesson." A plotted graph or something to try is promised by the helper and made by the tutor after the answer.
+- **A plotted picture or a demo takes the student's look** (V-117): light, dark or high contrast, with the module's colour as its accent, and it follows a change of look afterwards.
+- **The map's side panel** (V-118) shows an idea's picture whole, with no guess and no steps.
+- **A mark the tutor writes after saying something else** still marks the answer, and its line is not shown. Found in the real run below: the tutor opened with "I'm making the requested plot", so "Verdict: right" was shown as text and the answer was left unmarked.
+- An installed v4.0 picks up the new instructions on its first start after updating (the seed runs again when an instruction file has changed).
+
+### How it was checked
+- 22 new tests (`tests/companion-v41-pictures.test.ts`) and the patch's own; 1,824 companion tests pass.
+- **The real tutor** (`gpt-6-sol`, a copy of Jiven's installed data, 14 AI calls and 3 picture jobs in two sessions). Before the change, asked: two pictures, neither with a gap. After: unasked, a three-step picture with a gap for "Generator prior distribution" (the first idea with parts); none for "Generative Models" (a definition). Mid-question: the helper drew a four-step picture with no gap; asked for a plotted graph it answered "Your tutor will make that plot as soon as you have answered the open question", and the tutor made it in its next turn with the colours line in its brief. The plot used all five colours and no white.
+- **In Chrome**, at 1470 x 750: the side picture is 705 px wide in the lesson (it was drawn inside the 550 px question card); the plot in light and in dark; the map's panel 1,023 px tall with four blocks, no guess, no steps (it was 1,530 px).
+- The cut, spill and overlap probe on Learn and on a lecture page at ten windows from 735 x 600 to 1920 x 1000: nothing cut, nothing spilling, no sideways scroll, no errors in the console.
+
+### Not checked, and what is not changed
+- High contrast on screen (the swap is tested, not looked at). A demo (`demo`) in the student's look: the same swap, never run with the real tutor. Safari and Firefox.
+- A picture's lettering stays a plain sans-serif (V-117).
+- In the map's narrow side panel the still picture is drawn as the app draws any diagram in a narrow place: the blocks in order, each stepped in from the one before, without arrows.
+- A picture that builds up still keeps the height of the finished picture from its first step, so a tall one starts with empty space under it (as approved in v3.2).
+- The tutor twice ended a turn on its feedback alone, so the student had to press "Carry on". Not new, not fixed.
+- Points 5 to 14 of [`v4.1-notes.md`](v4.1-notes.md) (slow study packs, "Plan my week", the starter map, the switch for update checks, dictation without a key, and the rest).

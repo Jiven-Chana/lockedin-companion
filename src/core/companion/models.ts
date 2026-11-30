@@ -64,6 +64,8 @@ export interface CatalogModel {
 export interface SlotChoice {
 	model: { provider: string; id: string };
 	thinkingLevel?: ThinkingLevel;
+	/** Prompt-cache preference passed to the provider (the engine's Cache setting). */
+	cacheRetention?: "none" | "short" | "long";
 }
 export type SlotChoices = Partial<Record<ModelSlot, SlotChoice>>;
 
@@ -121,7 +123,25 @@ export function chooseModels(provider: AiProvider, catalog: readonly CatalogMode
 		const thinkingLevel = levelFor(pick, pref.thinkingLevel);
 		slots[slot] = { model: { provider: pick.provider, id: pick.id }, ...(thinkingLevel ? { thinkingLevel } : {}) };
 	}
-	return { slots, missing };
+	return { slots: withSessionCache(slots), missing };
+}
+
+/**
+ * The cache a Learn or Practise session asks for (AI cost, 29 Nov). Every
+ * tutor turn re-sends the instructions, the opening message and the whole
+ * session so far. With the provider's default cache (about 5 minutes on
+ * Anthropic) a pause to read or think lets it expire, and the next turn pays
+ * full price for all of it. "long" keeps it for about an hour; writes cost
+ * more (2x on Anthropic) but every later turn reads at the cached price.
+ * Only Strong runs sessions; Cheap and Vision are one-off jobs, so they keep
+ * the default. A choice the student made in advanced settings is kept.
+ */
+export const SESSION_CACHE_RETENTION = "long" as const;
+
+export function withSessionCache(slots: SlotChoices): SlotChoices {
+	const strong = slots.strong;
+	if (!strong || strong.cacheRetention !== undefined) return slots;
+	return { ...slots, strong: { ...strong, cacheRetention: SESSION_CACHE_RETENTION } };
 }
 
 /**
