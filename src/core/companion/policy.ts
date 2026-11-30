@@ -895,7 +895,39 @@ export const CONNECT_COPY = {
 	slow: "Checking your AI connection is taking longer than usual.",
 	failed: "Couldn't check your AI connection.",
 	tryAgain: "Try again",
+	/**
+	 * Claude Code as a way to connect (v4.1, V-119). Plain words only: Anthropic lets a product say it runs
+	 * Claude Code, and does not let it offer a Claude sign-in of its own or use the name as its own feature's.
+	 */
+	claudeCode: {
+		button: "Use Claude Code",
+		title: "Use your Claude plan through Claude Code",
+		signedIn: (plan: string | null) => {
+			const name = claudePlanLabel(plan);
+			return name ? `Signed in on this computer (${name} plan)` : "Signed in on this computer";
+		},
+		costs: "Runs on your own Claude plan, through Claude Code. LockedIn never sees your Claude sign-in.",
+		steps: ["Install Claude Code.", "Open it and sign in with your Claude account.", "Come back here and press Check again."],
+		installLabel: "How to install Claude Code",
+		installUrl: "https://code.claude.com/docs/en/setup",
+		check: "Check again",
+		checking: "Checking…",
+		connecting: "Connecting…",
+		/** Where the student is, said on the screen and when a session cannot start. */
+		blocker: {
+			install: "Claude Code isn't on this computer. Install it and sign in, then press Check again.",
+			signin: "Claude Code is signed out on this computer. Open it and sign in with your Claude account, then press Check again.",
+			update: "Claude Code on this computer is too old for LockedIn. Update it, then press Check again.",
+		},
+		unavailable: "Claude Code can't be used in this build.",
+	},
 } as const;
+
+/** A plan's name as Claude Code reports it ("max"), for the screen ("Max"). Anything that is not one plain word is dropped. */
+export function claudePlanLabel(plan: string | null | undefined): string | null {
+	if (!plan || !/^[a-z]{2,16}$/i.test(plan)) return null;
+	return plan[0]!.toUpperCase() + plan.slice(1).toLowerCase();
+}
 
 /** Onboarding step 2's "Where do I find my link?" (decided 24 Nov; the Birmingham route was found 24 Nov). */
 export const CALENDAR_COPY = {

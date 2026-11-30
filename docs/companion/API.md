@@ -45,7 +45,7 @@ Five steps (sign in, timetable, slides, week, phone); every step but sign-in can
 
 ## Connect your AI (v0.1 F-101)
 
-The student's AI connection and LearnHarness's three model slots (Strong, Cheap, Vision). Every call goes through the engine's own sign-in, key and settings functions (`lh-port.ts` `createAiPort`). `AiStatus` = `{ provider, chatgpt: { connected, pending, allowBackgroundUse, email, error, available }, keys: { anthropic, openai, openrouter }, slots: { strong?, cheap?, vision? }, modelsReady, ready, blocker, catalog: [{ id, name, provider, input, reasoning, supportedLevels, cost }] }`. Events: `ai_connected`, `ai_disconnected`, `ai_error`, `engine_ready`.
+The student's AI connection and LearnHarness's three model slots (Strong, Cheap, Vision). Every call goes through the engine's own sign-in, key and settings functions (`lh-port.ts` `createAiPort`). `AiStatus` = `{ provider, chatgpt: { connected, pending, allowBackgroundUse, email, error, available }, keys: { anthropic, openai, openrouter }, claudeCode?: { state: "not-found" \| "meets-minimum" \| "update-required" \| "version-unchecked", version, minimumVersion, signedIn: boolean \| null, plan, enabled }, slots: { strong?, cheap?, vision? }, modelsReady, ready, blocker, catalog: [{ id, name, provider, input, reasoning, supportedLevels, cost }] }`. `provider` may be `"claude-code"` (v4.1). Events: `ai_connected`, `ai_disconnected`, `ai_error`, `engine_ready`.
 
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
@@ -55,7 +55,8 @@ The student's AI connection and LearnHarness's three model slots (Strong, Cheap,
 | PUT | `/ai/models` | `{ strong, cheap, vision }`, each `{ model: { provider, id }, thinkingLevel? }` | `AiStatus`. `400 models_invalid` with `detail` per slot (unknown model, Vision without image input) |
 | POST | `/ai/models/auto` | `{ provider? }` | "Choose for me": `AiStatus & { missing, saved }`. Slots the account can't fill are returned unsaved in `missing` |
 | POST | `/ai/voice` | `{ key: string \| null }` | Me → Voice (F-116): saves the student's own Deepgram key after checking it can mint a dictation token (Member permission), or removes it (`null`) → `AiStatus` with `voice`. `400 key_rejected` with the reason. The Speak button is shown only when `voice` is true |
-| DELETE | `/ai` | `?provider=` | Signs out of ChatGPT or deletes the key, and clears slots that used it → `AiStatus` |
+| POST | `/ai/claude-code` | `{ op: "check" \| "connect" }` | **v4.1 (V-119).** The student's own Claude Code on this computer → `AiStatus`. `check` looks again (its version, and `claude auth status` for "signed in" and the plan's name; no AI usage, no e-mail address, no token) and changes nothing. `connect` switches the engine's opt-in on and chooses Sonnet for Strong and Vision and Haiku for Cheap; `409 claude_code_install`, `claude_code_signin` or `claude_code_update` with a plain message when it is missing, signed out or too old. LockedIn never signs anyone in. `claudeCode` is in `GET /ai` and the answers of this section's other routes; the status other screens ask for carries it only once it is switched on |
+| DELETE | `/ai` | `?provider=` | Signs out of ChatGPT, deletes the key, or (`claude-code`) switches Claude Code off without signing the student out of it, and clears slots that used it → `AiStatus` |
 
 ## Timetable, lectures, materials
 

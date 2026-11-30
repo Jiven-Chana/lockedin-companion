@@ -28,6 +28,13 @@ import { deleteKey, keyStatuses, saveKey } from "../keys.ts";
 import { clampModelsLevels, modelCatalog, refreshConnectionCatalog, validateModelsSettings } from "../model-catalog.ts";
 import { parseModelsSettingsBody } from "../settings-body.ts";
 import { browserOnlyMode, subscriptionRequestOrigin } from "../desktop-access.ts";
+import { execFile } from "node:child_process";
+import { tmpdir } from "node:os";
+import { externalCliEnv } from "../../core/auth-env.ts";
+import { getClaudeBinary } from "../../agent/claude-code/binary.ts";
+import { claudeCodeInstallationStatus } from "../claude-code.ts";
+import { claudeCodeEnabled } from "../claude-code-config.ts";
+import type { ClaudeCodeFacts } from "../../core/companion/models.ts";
 import { chatGPTRequest, type ChatGPTStatus } from "../../agent/chatgpt-bridge.ts";
 import { webSubscriptionOwner, webSubscriptionStatus } from "../web-subscriptions.ts";
 import { KEY_PROVIDERS, PROVIDER_KEY_ID, type CatalogModel, type KeyProvider, type SlotChoices } from "../../core/companion/models.ts";
@@ -142,6 +149,33 @@ export function createLearnHarnessPort(opts: LearnHarnessPortOptions = {}): LhPo
 }
 
 /**
+ * Whether the student's Claude Code is signed in, and on which plan (v4.1, V-119): its own `auth status`, which
+ * calls no model. Only two fields are read, "signed in" and the plan's name: never the e-mail address, the
+ * organisation or a token. null when it could not be asked. No shell, the engine's own environment for the CLI.
+ */
+export function readClaudeSignIn(binary: string): Promise<{ signedIn: boolean | null; plan: string | null }> {
+	return new Promise((resolve) => {
+		execFile(binary, ["auth", "status", "--json"], { cwd: tmpdir(), env: externalCliEnv(), windowsHide: true, timeout: 8_000, killSignal: "SIGKILL", maxBuffer: 16_384 }, (_error, stdout) => {
+			resolve(parseClaudeSignIn(typeof stdout === "string" ? stdout : ""));
+		});
+	});
+}
+
+/** Signed out, the CLI may still print its answer and exit with an error: the answer is what counts. */
+export function parseClaudeSignIn(stdout: string): { signedIn: boolean | null; plan: string | null } {
+	try {
+		const d = JSON.parse(stdout) as { loggedIn?: unknown; subscriptionType?: unknown };
+		if (typeof d.loggedIn !== "boolean") return { signedIn: null, plan: null };
+		return { signedIn: d.loggedIn, plan: d.loggedIn && typeof d.subscriptionType === "string" && /^[a-z]{2,16}$/i.test(d.subscriptionType) ? d.subscriptionType.toLowerCase() : null };
+	} catch {
+		return { signedIn: null, plan: null };
+	}
+}
+
+/** The last look at Claude Code, so a page that asks often does not start the CLI each time. */
+let claudeLook: { at: number; facts: Omit<ClaudeCodeFacts, "enabled"> } | null = null;
+
+/**
  * Connect your AI (v0.1 F-101): ChatGPT sign-in, API keys, the model
  * catalogue and the three slots, through the same server functions the
  * engine's own Settings uses (app/api/subscriptions, app/api/keys,
@@ -225,6 +259,23 @@ export function createAiPort(): AiPort {
 		},
 		voiceKeyPresent() {
 			return keyStatuses().some((k) => k.id === "DEEPGRAM_API_KEY" && k.present);
+		},
+		claudeCodeEnabled() {
+			return claudeCodeEnabled();
+		},
+		async claudeCode(maxAgeMs) {
+			if (!claudeLook || Date.now() - claudeLook.at > maxAgeMs) {
+				const install = await claudeCodeInstallationStatus();
+				const binary = install.state === "meets-minimum" ? getClaudeBinary() : null;
+				const signIn = binary ? await readClaudeSignIn(binary) : { signedIn: null, plan: null };
+				claudeLook = { at: Date.now(), facts: { state: install.state, version: install.version, minimumVersion: install.minimumVersion, ...signIn } };
+			}
+			return { ...claudeLook.facts, enabled: claudeCodeEnabled() };
+		},
+		setClaudeCode(enabled) {
+			// The engine's own opt-in (Settings → Providers → External CLI in the engine's screens): nothing else is written.
+			writeSettings({ ...(readSettings() ?? { version: 1 }), claudeCode: { enabled } });
+			refreshWorkerRequestAdmission();
 		},
 		async saveVoiceKey(value) {
 			// The exact call dictation makes (app/api/stt/token): a key without Member permission can't mint a token.
