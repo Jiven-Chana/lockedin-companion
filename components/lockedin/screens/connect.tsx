@@ -16,10 +16,12 @@ import {
 	KEY_PROVIDERS,
 	PROVIDER_LABEL,
 	SLOT_META,
+	claudeCodeBlocker,
 	claudeCodeStep,
 	claudePlanLabel,
 	slotCandidates,
 	type CatalogModel,
+	type ClaudeCodeFacts,
 	type ClaudeCodeStep,
 	type KeyProvider,
 	type SlotChoices,
@@ -40,13 +42,14 @@ function price(m: CatalogModel) {
  * Claude Code as a way to connect (v4.1, V-119): what to do first, in three steps, or the one thing that is wrong,
  * and "Check again". LockedIn never opens a Claude sign-in page: signing in is done in Claude Code itself.
  */
-function ClaudeCodeSteps({ step, plan, busy, onUse, onCheck }: { step: ClaudeCodeStep; plan: string | null; busy: string | null; onUse: () => void; onCheck: () => void }) {
+function ClaudeCodeSteps({ step, facts, plan, busy, onUse, onCheck }: { step: ClaudeCodeStep; facts: ClaudeCodeFacts | undefined; plan: string | null; busy: string | null; onUse: () => void; onCheck: () => void }) {
 	const c = CONNECT_COPY.claudeCode;
 	return (
 		<div className="li-note li-stack" style={{ gap: 8 }}>
 			<b>{c.title}</b>
 			{step === "install" ? <ol className="li-small" style={{ margin: 0, paddingLeft: 22 }}>{c.steps.map((t) => <li key={t}>{t}</li>)}</ol> : null}
-			{step === "signin" || step === "update" ? <span>{c.blocker[step]}</span> : null}
+			{/* A check that failed has its own words: it is not "too old" (v4.2, V-124). */}
+			{step === "signin" || step === "update" || step === "unchecked" ? <span>{claudeCodeBlocker(step, facts)}</span> : null}
 			{step === "ready" || step === "connected" ? <span>{c.signedIn(plan)}</span> : null}
 			<span className="li-small li-muted">{c.costs}</span>
 			<div className="li-row" style={{ gap: 10 }}>
@@ -198,7 +201,7 @@ export function ConnectAi({ onReadyChange, onStatus, variant = "onboarding" }: {
 		...(claudeOn ? [{ id: "claude-code", label: `${PROVIDER_LABEL["claude-code"]}${claudePlanLabel(claudePlan) ? ` (${claudePlanLabel(claudePlan)} plan)` : ""}` }] : []),
 	];
 	// Switched on, and since then signed out, removed or too old: the one thing to do, with "Check again".
-	const claudeGone = claudeOn && claude !== null && claude !== "connected" ? <ClaudeCodeSteps step={claude} plan={claudePlan} busy={busy} onUse={useClaude} onCheck={checkClaude} /> : null;
+	const claudeGone = claudeOn && claude !== null && claude !== "connected" ? <ClaudeCodeSteps step={claude} facts={status.claudeCode} plan={claudePlan} busy={busy} onUse={useClaude} onCheck={checkClaude} /> : null;
 	// Found and signed in: a second big button, one press (his decision, 30 Nov). Otherwise it sits with the other accounts.
 	const claudeButton = !claudeOn && claude === "ready" ? (
 		<div className="li-stack" style={{ gap: 4, alignSelf: "flex-start" }}>
@@ -213,7 +216,7 @@ export function ConnectAi({ onReadyChange, onStatus, variant = "onboarding" }: {
 			<button type="button" role="tab" aria-selected={other === "claude"} onClick={() => setOther("claude")}>{PROVIDER_LABEL["claude-code"]}</button>
 		</div>
 	) : null;
-	const claudeSteps = claudeOther && other === "claude" && claude ? <ClaudeCodeSteps step={claude} plan={claudePlan} busy={busy} onUse={useClaude} onCheck={checkClaude} /> : null;
+	const claudeSteps = claudeOther && other === "claude" && claude ? <ClaudeCodeSteps step={claude} facts={status.claudeCode} plan={claudePlan} busy={busy} onUse={useClaude} onCheck={checkClaude} /> : null;
 	const dirty = JSON.stringify(draft) !== JSON.stringify(status.slots);
 	const allPicked = SLOTS.every((s) => draft[s]);
 

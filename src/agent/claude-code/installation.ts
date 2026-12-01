@@ -6,11 +6,18 @@ import { getClaudeBinary } from "./binary.ts";
 
 export type ReadClaudeVersion = (binary: string) => Promise<string>;
 
+/**
+ * LockedIn (v4.2, V-124): 20 s, not 5 s. A copy of Claude Code that has never run is inspected by macOS
+ * before it starts, and its first `--version` was measured at 5.16 s. Claude Code updates itself every few
+ * days, so the newest copy was the one whose check was killed.
+ */
+export const CLAUDE_VERSION_TIMEOUT_MS = 20_000;
+
 /** No shell, auth-status command, model call, or credential-file inspection. */
 export const readClaudeVersion: ReadClaudeVersion = (binary) => new Promise((resolve, reject) => {
 	execFile(binary, ["--version"], {
 		cwd: tmpdir(), env: externalCliEnv(), windowsHide: true,
-		timeout: 5_000, killSignal: "SIGKILL", maxBuffer: 4_096,
+		timeout: CLAUDE_VERSION_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 4_096,
 	}, (error, stdout) => error ? reject(error) : resolve(stdout));
 });
 
