@@ -155,7 +155,10 @@ export function PlanScreen() {
 	const [busy, setBusy] = useState(false);
 	const [selected, setSelected] = useState<string | null>(null);
 	// The one step offered beside what was just said (v4.2): keep the suggestions, fill next week, or undo a removal.
-	const [after, setAfter] = useState<{ kind: "keep-all" } | { kind: "next-week" } | { kind: "undo"; id: string; status: "accepted" | "proposed" } | null>(null);
+	// Each names the week it is about, so a press acts on that week even after another one has been looked at.
+	const [after, setAfter] = useState<{ kind: "keep-all"; week: string } | { kind: "next-week"; from: string } | { kind: "undo"; id: string; status: "accepted" | "proposed" } | { kind: "replan" } | null>(null);
+	// Only Autofill itself reads "Filling…": Keep all, Undo and Re-plan hold the page busy without that word.
+	const [filling, setFilling] = useState(false);
 	const plan = useData(() => lockedIn.plan(week), [week]);
 	const isSunday = now.getDay() === 0;
 	const [showCheckin, setShowCheckin] = useState(params.get("checkin") === "1" || isSunday);
@@ -164,25 +167,34 @@ export function PlanScreen() {
 	/** "Autofill my week" (v4.2, V-121): this week, or the one named. It always says what it did. */
 	async function autofill(forWeek = p?.week) {
 		setBusy(true);
+		setFilling(true);
 		setMsg(null);
 		setAfter(null);
 		try {
 			const r = await lockedIn.proposePlan(forWeek);
 			setMsg(r.message);
-			setAfter(r.autofill.next ? { kind: r.autofill.next } : null);
-			if (forWeek && forWeek !== p?.week) setWeek(forWeek);
-			else void plan.reload();
+			setAfter(r.autofill.next === "keep-all" ? { kind: "keep-all", week: r.week } : r.autofill.next === "next-week" ? { kind: "next-week", from: r.week } : null);
+			if (r.week !== p?.week) setWeek(r.week);
+			else await plan.reload();
 		} catch (e) {
 			setMsg(e instanceof ApiError ? e.message : "Couldn't fill the week");
 		} finally {
 			setBusy(false);
+			setFilling(false);
 		}
 	}
-	async function keepAll() {
+	/** Look at another week: what was said about the one before, and its next step, do not follow. */
+	function lookAt(next: string) {
+		setMsg(null);
+		setAfter(null);
+		setSelected(null);
+		setWeek(next);
+	}
+	async function keepAll(forWeek = p!.week) {
 		// Busy while it saves, so nothing pressed meanwhile is answered out of order.
 		setBusy(true);
 		try {
-			await lockedIn.acceptBlocks(p!.week);
+			await lockedIn.acceptBlocks(forWeek);
 			setMsg(null);
 			setAfter(null);
 			await plan.reload();
@@ -219,8 +231,16 @@ export function PlanScreen() {
 			if (e.target instanceof Element && e.target.closest(".li-tt-options, .li-tt-grab")) return;
 			setSelected(null);
 		};
+		// Closed by a key or by "Close", the place in the page goes back to the block the card belonged to.
+		const closeCard = () => {
+			document.querySelector<HTMLElement>('.li-tt-grab[data-selected="true"]')?.focus();
+			setSelected(null);
+		};
 		const key = (e: KeyboardEvent) => {
-			if (e.key === "Escape") setSelected(null);
+			if (e.key !== "Escape") return;
+			// On a block, Escape is the timetable's own: it cancels a move, or closes the card itself.
+			if (e.target instanceof Element && e.target.closest(".li-tt-grab")) return;
+			closeCard();
 		};
 		document.addEventListener("pointerdown", down);
 		document.addEventListener("keydown", key);
@@ -235,7 +255,7 @@ export function PlanScreen() {
 		try {
 			const r = undo ? await lockedIn.undoReplan() : await lockedIn.replanWeek();
 			setMsg(r.message);
-			setAfter(null);
+			setAfter(undo ? null : { kind: "replan" });
 			void plan.reload();
 		} catch (e) {
 			setMsg(e instanceof ApiError ? e.message : "Couldn't re-plan the week");
@@ -291,25 +311,26 @@ export function PlanScreen() {
 
 			<div className="li-row" style={{ gap: 10 }}>
 				<span className="li-row" style={{ gap: 8, flexWrap: "nowrap", marginRight: 6 }}>
-					<button type="button" className="li-btn ghost" onClick={() => setWeek(addDaysIso(p?.week ?? iso(now), -7))} aria-label="Previous week"><span style={{ display: "inline-flex", transform: "rotate(90deg)" }}><Icon.chevron /></span></button>
+					<button type="button" className="li-btn ghost" onClick={() => lookAt(addDaysIso(p?.week ?? iso(now), -7))} aria-label="Previous week"><span style={{ display: "inline-flex", transform: "rotate(90deg)" }}><Icon.chevron /></span></button>
 					<b style={{ whiteSpace: "nowrap" }}>{p ? `Week of ${new Date(`${p.week}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}` : "…"}</b>
-					<button type="button" className="li-btn ghost" onClick={() => setWeek(addDaysIso(p?.week ?? iso(now), 7))} aria-label="Next week"><span style={{ display: "inline-flex", transform: "rotate(-90deg)" }}><Icon.chevron /></span></button>
+					<button type="button" className="li-btn ghost" onClick={() => lookAt(addDaysIso(p?.week ?? iso(now), 7))} aria-label="Next week"><span style={{ display: "inline-flex", transform: "rotate(-90deg)" }}><Icon.chevron /></span></button>
 				</span>
 				{p?.replan.open ? <button type="button" className="li-btn" disabled={busy} onClick={() => void replan()}><Icon.ring />{PLAN_COPY.replan.button}</button> : null}
 				{/* Right after Autofill, "Keep all" sits beside what it said, below. */}
-				{proposals && after?.kind !== "keep-all" ? <button type="button" className="li-btn" disabled={busy} onClick={() => void keepAll()}><Icon.check />Keep all {proposals}</button> : null}
-				<button type="button" className="li-btn" disabled={busy || !p?.target} title={p && !p.target ? PLAN_COPY.autofill.needsTarget : undefined} onClick={() => void autofill()}>{busy ? PLAN_COPY.autofill.busy : PLAN_COPY.autofill.button}</button>
+				{proposals && !(after?.kind === "keep-all" && after.week === p?.week) ? <button type="button" className="li-btn" disabled={busy} onClick={() => void keepAll()}><Icon.check />Keep all {proposals}</button> : null}
+				<button type="button" className="li-btn" disabled={busy || !p?.target} title={p && !p.target ? PLAN_COPY.autofill.needsTarget : undefined} onClick={() => void autofill()}>{filling ? PLAN_COPY.autofill.busy : PLAN_COPY.autofill.button}</button>
 				{!showCheckin ? <button type="button" className="li-btn ghost" onClick={() => setShowCheckin(true)}>Check in</button> : null}
 			</div>
 			{msg || p?.replan.canUndo ? (
 				<div className="li-note li-row" role="status" style={{ gap: 10, alignItems: "center" }}>
 					{/* The words take the room there is and the one step stays beside them; on a narrow window it goes underneath. */}
 					<span style={{ flex: "1 1 320px" }}>{msg ?? PLAN_COPY.replan.still(p!.replan.moved)}</span>
-					{after?.kind === "keep-all" && proposals ? <button type="button" className="li-btn primary" disabled={busy} onClick={() => void keepAll()}><Icon.check />Keep all {proposals}</button> : null}
-					{after?.kind === "next-week" && p ? <button type="button" className="li-btn" disabled={busy} onClick={() => void autofill(addDaysIso(p.week, 7))}>{PLAN_COPY.autofill.nextWeek}</button> : null}
+					{/* Shown once the week it is about is the one on screen, so a quick press cannot keep another week's blocks. */}
+					{after?.kind === "keep-all" && proposals && after.week === p?.week ? <button type="button" className="li-btn primary" disabled={busy} onClick={() => void keepAll(after.week)}><Icon.check />Keep all {proposals}</button> : null}
+					{after?.kind === "next-week" ? <button type="button" className="li-btn" disabled={busy} onClick={() => void autofill(addDaysIso(after.from, 7))}>{PLAN_COPY.autofill.nextWeek}</button> : null}
 					{after?.kind === "undo" ? <button type="button" className="li-btn" disabled={busy} onClick={() => void undoRemove(after.id, after.status)}>{PLAN_COPY.replan.undo}</button> : null}
-					{/* Re-plan's own Undo, when the line is not about something else. */}
-					{p?.replan.canUndo && !after ? <button type="button" className="li-btn" disabled={busy} onClick={() => void replan(true)}>{PLAN_COPY.replan.undo}</button> : null}
+					{/* Re-plan's own Undo, beside Re-plan's own words only: never beside "Put back." or what Autofill said. */}
+					{p?.replan.canUndo && (!msg || after?.kind === "replan") ? <button type="button" className="li-btn" disabled={busy} onClick={() => void replan(true)}>{PLAN_COPY.replan.undo}</button> : null}
 				</div>
 			) : null}
 
@@ -333,7 +354,7 @@ export function PlanScreen() {
 							}
 						}}
 					/>
-					{selectedBlock ? <div className="li-tt-options"><BlockCard key={`${selectedBlock.id}-${selectedBlock.status}-${selectedBlock.module}-${selectedBlock.start}-${selectedBlock.date}`} b={selectedBlock} order={0} modules={p.modules} onDone={() => void plan.reload()} onClose={() => setSelected(null)} onRemoved={removed} /></div> : null}
+					{selectedBlock ? <div className="li-tt-options"><BlockCard key={`${selectedBlock.id}-${selectedBlock.status}-${selectedBlock.module}-${selectedBlock.start}-${selectedBlock.date}`} b={selectedBlock} order={0} modules={p.modules} onDone={() => void plan.reload()} onClose={() => { document.querySelector<HTMLElement>('.li-tt-grab[data-selected="true"]')?.focus(); setSelected(null); }} onRemoved={removed} /></div> : null}
 				</div>
 			) : null}
 			<div className="li-week li-week-list" role="list" aria-label="This week">

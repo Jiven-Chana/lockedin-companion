@@ -727,7 +727,9 @@ export class CompanionService {
 		if (!suggested(plan)) plan = this.proposePlan({ week: dateKey(addDays(this.mondayOf(now), 7)) });
 		const latest = this.requireProfile();
 		if (latest.setup) this.store.saveProfile({ ...latest, setup: { ...latest.setup, week: plan.week } });
-		const view = this.setupWeekView(plan.week, plan.message);
+		// Setup's own words, and only when the total does not fit: Autofill's sentence ("dashed until you keep them",
+		// "Keep all") belongs to the Week page, where the blocks are dashed and that button exists.
+		const view = this.setupWeekView(plan.week, plan.fits ? null : PLAN_COPY.weekTooFull(plan.roomMinutes));
 		this.log("setup_week", { energy, target, week: plan.week, blocks: view.blocks.length });
 		return view;
 	}
@@ -1397,9 +1399,9 @@ export class CompanionService {
 		const added = r.proposals.length;
 		const said = autofillSays({
 			added, addedMinutes: r.proposals.reduce((n, x) => n + x.minutes, 0), plannedMinutes: r.plannedMinutes, targetMinutes: target,
-			fits: r.fits, capped: r.capped, anchored: r.anchored, thisWeek: from === dateKey(this.mondayOf(now)),
+			limit: r.limit, anchored: r.anchored, thisWeek: from === dateKey(this.mondayOf(now)),
 		});
-		this.log("plan_proposed", { week: from, proposals: added, plannedMinutes: r.plannedMinutes, target, roomMinutes: r.roomMinutes, fits: r.fits, capped: r.capped, next: said.next, gaps: r.proposals.filter((p) => p.reason === "gap").length });
+		this.log("plan_proposed", { week: from, proposals: added, plannedMinutes: r.plannedMinutes, target, roomMinutes: r.roomMinutes, fits: r.fits, limit: r.limit, next: said.next, gaps: r.proposals.filter((p) => p.reason === "gap").length });
 		return { ...this.plan(from), roomMinutes: r.roomMinutes, fits: r.fits, message: said.message, autofill: { added, ...said } };
 	}
 

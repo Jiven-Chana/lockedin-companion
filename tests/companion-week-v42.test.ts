@@ -46,7 +46,7 @@ const base = (over: Partial<PlanInput> = {}): PlanInput => ({
 	week: at(23, 7), now: at(23, 7), lectures: [], quietHours: DEFAULT_PREFS.quietHours, targetMinutes: 200, blockMinutes: 50,
 	existing: [], lastWeek: [], focus: [], newId: (i) => `p${i}`, ...over,
 });
-const facts = (over: Partial<AutofillFacts> = {}): AutofillFacts => ({ added: 4, addedMinutes: 200, plannedMinutes: 200, targetMinutes: 200, fits: true, capped: false, anchored: 0, thisWeek: true, ...over });
+const facts = (over: Partial<AutofillFacts> = {}): AutofillFacts => ({ added: 4, addedMinutes: 200, plannedMinutes: 200, targetMinutes: 200, limit: "none", anchored: 0, thisWeek: true, ...over });
 
 describe("what Autofill says, always (V-121)", () => {
 	const cases: [string, AutofillFacts, string, "keep-all" | "next-week" | null][] = [
@@ -55,13 +55,20 @@ describe("what Autofill says, always (V-121)", () => {
 		["some sit where last week's kept blocks were: it says so", facts({ anchored: 2 }), "Added 4 suggested blocks (3 h 20), at the times you kept last week where I could. They are dashed until you keep them.", "keep-all"],
 		["the week already has its target", facts({ added: 0, addedMinutes: 0 }), "Your week already has your 3 h 20. Nothing to add.", null],
 		["more than its target, after the target was lowered", facts({ added: 0, addedMinutes: 0, plannedMinutes: 500, targetMinutes: 300 }), "Your week already has your 5 h. Nothing to add.", null],
-		["Saturday night: little free time is left", facts({ added: 2, addedMinutes: 100, plannedMinutes: 100, targetMinutes: 600, fits: false }), "Only 1 h 40 of free time is left this week, so I suggested that. The blocks are dashed until you keep them.", "next-week"],
-		["Sunday night: none is left", facts({ added: 0, addedMinutes: 0, plannedMinutes: 0, targetMinutes: 600, fits: false }), "No free time left this week.", "next-week"],
-		["none left, but some of the target is already kept", facts({ added: 0, addedMinutes: 0, plannedMinutes: 100, targetMinutes: 600, fits: false }), "No free time left this week.", "next-week"],
-		["a 10 h target against the cap of 10 blocks", facts({ added: 10, addedMinutes: 500, plannedMinutes: 500, targetMinutes: 600, capped: true }), "Added 10 suggested blocks (8 h 20) in your free time. They are dashed until you keep them. LockedIn suggests at most 10 blocks a week, so this is 8 h 20 of your 10 h.", "keep-all"],
-		["the cap, with all ten already kept", facts({ added: 0, addedMinutes: 0, plannedMinutes: 500, targetMinutes: 600, capped: true }), "LockedIn suggests at most 10 blocks a week, so this is 8 h 20 of your 10 h. Nothing to add.", null],
-		["another week with little room: no \"next week\" is offered from there", facts({ added: 1, addedMinutes: 50, plannedMinutes: 50, targetMinutes: 600, fits: false, thisWeek: false }), "Only 50 min of free time is left that week, so I suggested that. The block is dashed until you keep it.", "keep-all"],
-		["another week with no room", facts({ added: 0, addedMinutes: 0, plannedMinutes: 0, targetMinutes: 600, fits: false, thisWeek: false }), "No free time left that week.", null],
+		// Free time is what ran out: every free slot was used.
+		["little free time is left", facts({ added: 2, addedMinutes: 100, plannedMinutes: 100, targetMinutes: 600, limit: "time" }), "Only 1 h 40 of free time is left this week, so I suggested that. The blocks are dashed until you keep them.", "next-week"],
+		["Sunday night: none is left", facts({ added: 0, addedMinutes: 0, plannedMinutes: 0, targetMinutes: 600, limit: "time" }), "No free time left this week.", "next-week"],
+		["none left, but some of the target is already kept", facts({ added: 0, addedMinutes: 0, plannedMinutes: 100, targetMinutes: 600, limit: "time" }), "No free time left this week.", "next-week"],
+		["another week with little free time: no \"next week\" is offered from there", facts({ added: 1, addedMinutes: 50, plannedMinutes: 50, targetMinutes: 600, limit: "time", thisWeek: false }), "Only 50 min of free time is left that week, so I suggested that. The block is dashed until you keep it.", "keep-all"],
+		["another week with no free time", facts({ added: 0, addedMinutes: 0, plannedMinutes: 0, targetMinutes: 600, limit: "time", thisWeek: false }), "No free time left that week.", null],
+		// The cap of ten a week is what stopped it: next week would be the same, so it is not offered.
+		["a 10 h target against the cap of 10 blocks a week", facts({ added: 10, addedMinutes: 500, plannedMinutes: 500, targetMinutes: 600, limit: "week" }), "Added 10 suggested blocks (8 h 20) in your free time. They are dashed until you keep them. LockedIn suggests at most 10 blocks a week, so this is 8 h 20 of your 10 h.", "keep-all"],
+		["the weekly cap, with all ten already kept", facts({ added: 0, addedMinutes: 0, plannedMinutes: 500, targetMinutes: 600, limit: "week" }), "LockedIn suggests at most 10 blocks a week, so this is 8 h 20 of your 10 h. Nothing to add.", null],
+		["short blocks: the weekly cap, not free time (found in review)", facts({ added: 10, addedMinutes: 250, plannedMinutes: 250, targetMinutes: 360, limit: "week" }), "Added 10 suggested blocks (4 h 10) in your free time. They are dashed until you keep them. LockedIn suggests at most 10 blocks a week, so this is 4 h 10 of your 6 h.", "keep-all"],
+		// The cap of two a day is what stopped it: there is free time, and next week has more days.
+		["late in the week: two a day is what stops it", facts({ added: 2, addedMinutes: 100, plannedMinutes: 100, targetMinutes: 600, limit: "day" }), "Added 2 suggested blocks (1 h 40) in your free time. They are dashed until you keep them. LockedIn suggests at most 2 blocks a day, so this is 1 h 40 of your 10 h.", "next-week"],
+		["two a day, and the days left are full", facts({ added: 0, addedMinutes: 0, plannedMinutes: 100, targetMinutes: 600, limit: "day" }), "LockedIn suggests at most 2 blocks a day, so this is 1 h 40 of your 10 h. Nothing to add.", "next-week"],
+		["two a day, in another week", facts({ added: 2, addedMinutes: 100, plannedMinutes: 100, targetMinutes: 600, limit: "day", thisWeek: false }), "Added 2 suggested blocks (1 h 40) in your free time. They are dashed until you keep them. LockedIn suggests at most 2 blocks a day, so this is 1 h 40 of your 10 h.", "keep-all"],
 	];
 	for (const [name, f, message, next] of cases) it(name, () => assert.deepEqual(autofillSays(f), { message, next }));
 
@@ -72,34 +79,65 @@ describe("what Autofill says, always (V-121)", () => {
 			assert.doesNotMatch(s.message, /room for|I've planned that/);
 		}
 	});
+	it("free time is blamed only when free time ran out", () => {
+		for (const [, f] of cases) assert.equal(/free time is left|No free time/.test(autofillSays(f).message), f.limit === "time");
+	});
+	it("next week is offered only when it would help: not for the weekly cap, and not from another week", () => {
+		for (const [, f] of cases) if (autofillSays(f).next === "next-week") assert.ok(f.thisWeek && (f.limit === "time" || f.limit === "day"));
+	});
 	it("no guilt in any of it (R-6)", () => {
 		for (const [, f] of cases) assert.doesNotMatch(autofillSays(f).message, /\b(overdue|behind|streak|you haven't|missed)\b/i);
 	});
 });
 
-describe("the planner reports what the words need", () => {
-	it("a target larger than ten blocks is capped, and says so", () => {
+describe("the planner reports what stopped it", () => {
+	it("nothing: the target is met", () => {
+		assert.equal(proposeWeek(base({ targetMinutes: 200 })).limit, "none");
+		assert.equal(proposeWeek(base({ targetMinutes: 500 })).limit, "none");
+		assert.equal(proposeWeek(base({ targetMinutes: 100, existing: [block("2026-11-24", "10:00"), block("2026-11-25", "10:00"), block("2026-11-26", "10:00")] })).limit, "none", "already more than the target");
+	});
+	it("the cap of ten a week, with room to spare", () => {
 		const r = proposeWeek(base({ targetMinutes: 600 }));
 		assert.equal(PLAN_RULES.maxBlocksPerWeek, 10);
-		assert.equal(r.proposals.length, 10);
-		assert.equal(r.capped, true);
-		assert.equal(r.fits, true, "there is room: it is the cap that stops it");
-		assert.equal(r.plannedMinutes, 500);
+		assert.deepEqual([r.proposals.length, r.limit, r.plannedMinutes, r.fits], [10, "week", 500, true]);
 	});
-	it("a target the cap allows is not capped", () => {
-		assert.equal(proposeWeek(base({ targetMinutes: 200 })).capped, false);
-		assert.equal(proposeWeek(base({ targetMinutes: 500 })).capped, false);
+	it("short blocks: the weekly cap even though the week's \"room\" is less than the target (found in review)", () => {
+		// 25-minute blocks, 6 h: 15 wanted, 10 allowed. Two a day is 14 slots, so `fits` is false, and it is still the cap.
+		const r = proposeWeek(base({ blockMinutes: 25, targetMinutes: 360 }));
+		assert.deepEqual([r.proposals.length, r.limit, r.fits], [10, "week", false]);
+		const forty = proposeWeek(base({ blockMinutes: 40, targetMinutes: 600 }));
+		assert.deepEqual([forty.proposals.length, forty.limit], [10, "week"]);
+	});
+	it("ten already kept: the weekly cap, and nothing to add", () => {
+		const kept = Array.from({ length: 10 }, (_, i) => block(`2026-11-${23 + Math.floor(i / 2)}`, i % 2 ? "15:00" : "10:00", "accepted", 25));
+		const r = proposeWeek(base({ blockMinutes: 25, targetMinutes: 360, existing: kept }));
+		assert.deepEqual([r.proposals.length, r.limit], [0, "week"]);
+	});
+	it("more than ten kept and the target met: nothing stopped it", () => {
+		const kept = Array.from({ length: 12 }, (_, i) => block(`2026-11-${23 + Math.floor(i / 2)}`, i % 2 ? "15:00" : "10:00"));
+		assert.equal(proposeWeek(base({ targetMinutes: 600, existing: kept })).limit, "none");
+	});
+	it("late in the week: two a day is what stops it, while the day has more free time", () => {
+		// Saturday 21:30: only Sunday is left, and it is free all day.
+		const r = proposeWeek(base({ now: at(28, 21, 30), targetMinutes: 600 }));
+		assert.deepEqual([r.proposals.length, r.limit], [PLAN_RULES.maxBlocksPerDay, "day"]);
+	});
+	it("free time: every free slot was used, or there is none", () => {
+		// Busy 08:00 to 22:00 every day but Saturday, and Saturday busy but for two hours: two slots, both used.
+		const some = { energy: [], commitments: [{ label: "Work", weekdays: [1, 2, 3, 4, 5, 7], start: "08:00", end: "22:00" }, { label: "Shift", weekdays: [6], start: "10:10", end: "22:00" }] };
+		const r = proposeWeek(base({ routine: some, targetMinutes: 600 }));
+		assert.ok(r.proposals.length >= 1 && r.proposals.length <= 2);
+		assert.equal(r.limit, "time");
+		const none = { energy: [], commitments: [{ label: "Work", weekdays: [1, 2, 3, 4, 5, 6, 7], start: "08:00", end: "22:00" }] };
+		assert.deepEqual([proposeWeek(base({ routine: none, targetMinutes: 600 })).proposals.length, proposeWeek(base({ routine: none, targetMinutes: 600 })).limit], [0, "time"]);
+		// Sunday 21:30: the week is over.
+		assert.deepEqual([proposeWeek(base({ now: at(29, 21, 30), targetMinutes: 600 })).proposals.length, proposeWeek(base({ now: at(29, 21, 30), targetMinutes: 600 })).limit], [0, "time"]);
 	});
 	it("counts the blocks that sit where last week's kept ones were", () => {
 		const lastWeek = [block("2026-11-17", "14:00"), block("2026-11-19", "10:00", "started"), block("2026-11-20", "10:00", "proposed")];
 		const r = proposeWeek(base({ lastWeek }));
 		assert.equal(r.anchored, 2, "a block only suggested last week is not a time the student kept");
 		assert.equal(proposeWeek(base()).anchored, 0);
-	});
-	it("a week with no room left is not capped: it is full", () => {
-		const routine = { energy: [], commitments: [{ label: "Work", weekdays: [1, 2, 3, 4, 5, 6, 7], start: "08:00", end: "22:00" }] };
-		const r = proposeWeek(base({ routine, targetMinutes: 600 }));
-		assert.deepEqual([r.proposals.length, r.fits, r.capped], [0, false, false]);
 	});
 });
 
@@ -159,8 +197,9 @@ describe("Autofill through the service", () => {
 		const { svc, clock } = await setup(600);
 		clock.set(at(28, 21, 30));
 		const r = svc.proposePlan({});
-		assert.ok(r.autofill.added >= 1 && r.autofill.added <= 2);
-		assert.match(r.message, /^Only (50 min|1 h 40) of free time is left this week, so I suggested that\./);
+		// Sunday is free all day: it is two blocks a day that stops it, and the words say that, not "free time".
+		assert.equal(r.autofill.added, 2);
+		assert.equal(r.message, "Added 2 suggested blocks (1 h 40) in your free time. They are dashed until you keep them. LockedIn suggests at most 2 blocks a day, so this is 1 h 40 of your 10 h.");
 		assert.equal(r.autofill.next, "next-week");
 	});
 	it("the log records what was said", async () => {
@@ -168,7 +207,24 @@ describe("Autofill through the service", () => {
 		svc.proposePlan({});
 		const e = store.events().filter((x) => x.type === "plan_proposed").at(-1)!;
 		assert.equal((e.data as { next: string }).next, "keep-all");
-		assert.equal((e.data as { capped: boolean }).capped, false);
+		assert.equal((e.data as { limit: string }).limit, "none");
+	});
+});
+
+describe("setup's week step is not Autofill (found in review)", () => {
+	it("says nothing when the week fits: its blocks are not dashed and there is no \"Keep all\" there", async () => {
+		const { svc } = await setup();
+		const view = svc.setupWeek({ energy: ["afternoon"], weeklyTargetMinutes: 300 });
+		assert.ok(view.blocks.length >= 1);
+		assert.equal(view.message, null);
+		assert.equal(svc.setupWeek({ weeklyTargetMinutes: 200 }).message, null);
+	});
+	it("still says so, in its own words, when the week is too full for the total", async () => {
+		const { svc, clock } = await setup();
+		clock.set(at(28, 12));
+		const view = svc.setupWeek({ weeklyTargetMinutes: 600 });
+		assert.match(view.message ?? "", /^Your week only has room for .+\. I've planned that\.$/);
+		assert.doesNotMatch(view.message ?? "", /dashed|Keep all|Autofill/);
 	});
 });
 
@@ -242,9 +298,25 @@ describe("the Week screen", () => {
 	});
 	it("a click anywhere outside the card, or Escape, closes it", () => {
 		assert.match(plan, /addEventListener\("pointerdown"/);
-		assert.match(plan, /e\.key === "Escape"/);
+		assert.match(plan, /e\.key !== "Escape"\) return;/);
 		assert.match(plan, /\.li-tt-options/);
 		assert.match(plan, /\.li-tt-grab/, "a click on another block is that block's own: it selects it");
+	});
+	it("\"Autofill next week\" and \"Keep all\" act on the week Autofill answered for, not the one being looked at (found in review)", () => {
+		assert.match(plan, /kind: "next-week"; from: string/);
+		assert.match(plan, /kind: "keep-all"; week: string/);
+		assert.match(plan, /autofill\(addDaysIso\(after\.from, 7\)\)/);
+		assert.doesNotMatch(plan, /autofill\(addDaysIso\(p\.week, 7\)\)/);
+	});
+	it("looking at another week clears what was said about this one", () => {
+		assert.match(plan, /function lookAt\(/);
+		assert.doesNotMatch(plan, /onClick=\{\(\) => setWeek\(addDaysIso/);
+	});
+	it("Escape pressed on a block is the timetable's own (it cancels a move): the page does not also close the card", () => {
+		assert.match(plan, /closest\("\.li-tt-grab"\)\) return;\s*\n\s*closeCard\(\)/);
+	});
+	it("Re-plan's Undo is shown beside Re-plan's own words only", () => {
+		assert.match(plan, /p\?\.replan\.canUndo && \(!msg \|\| after\?\.kind === "replan"\)/);
 	});
 	it("the hint above the timetable says how to close it", () => {
 		assert.equal(PLAN_COPY.dragHint, "Drag a study block to move it, or click it for its options. Click away to close.");

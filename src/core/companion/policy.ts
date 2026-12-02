@@ -834,6 +834,8 @@ export const PLAN_COPY = {
 		const m = minutes % 60;
 		return h && m ? `${h} h ${m}` : h ? `${h} h` : `${m} min`;
 	},
+	/** Setup's week step, when the total is more than the week can hold. Autofill on Week has its own words (v4.2). */
+	weekTooFull: (minutes: number) => `Your week only has room for ${PLAN_COPY.hours(minutes)}. I've planned that.`,
 	/** The one button that opens the conversation (v4.2, V-121). */
 	planMyWeek: "Plan my week",
 	/**
@@ -849,7 +851,9 @@ export const PLAN_COPY = {
 		little: (minutes: number, n: number, thisWeek: boolean) =>
 			`Only ${PLAN_COPY.hours(minutes)} of free time is left ${thisWeek ? "this" : "that"} week, so I suggested that. ${n === 1 ? "The block is dashed until you keep it." : "The blocks are dashed until you keep them."}`,
 		none: (thisWeek: boolean) => `No free time left ${thisWeek ? "this" : "that"} week.`,
-		cap: (planned: number, target: number) => `LockedIn suggests at most ${PLAN_RULES.maxBlocksPerWeek} blocks a week, so this is ${PLAN_COPY.hours(planned)} of your ${PLAN_COPY.hours(target)}.`,
+		/** A cap of LockedIn's own is what stopped it: ten a week, or two a day when the days left have more free time than that. */
+		cap: (per: "week" | "day", planned: number, target: number) =>
+			`LockedIn suggests at most ${per === "week" ? PLAN_RULES.maxBlocksPerWeek : PLAN_RULES.maxBlocksPerDay} blocks a ${per}, so this is ${PLAN_COPY.hours(planned)} of your ${PLAN_COPY.hours(target)}.`,
 		nothing: "Nothing to add.",
 		needsTarget: "Choose a weekly target first.",
 		busy: "Filling…",
