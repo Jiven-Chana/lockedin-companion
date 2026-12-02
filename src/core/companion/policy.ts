@@ -356,6 +356,8 @@ export const ATTACH_COPY = {
 	wrongKind: (name: string) => `${name}: attach a PDF, text, a web page or a picture (PNG, JPG or WebP)`,
 	tooBig: (name: string) => `${name} is too big to attach`,
 	tooMany: "A session takes up to 5 files.",
+	/** After `tooMany`, how many of the files chosen were left out (v4.2.1). They are not sent at all. */
+	leftOut: (n: number) => `${n} ${n === 1 ? "was" : "were"} not added.`,
 	busy: "Your tutor is writing. Send the file when it stops.",
 	noPictures: "Your AI can't read pictures. Attach a PDF or text instead.",
 	remove: "Remove",

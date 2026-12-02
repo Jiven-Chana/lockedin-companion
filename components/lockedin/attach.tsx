@@ -8,7 +8,7 @@
  */
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import { ATTACH_COPY, ATTACH_RULES, MATERIALS_COPY, eachFile, type SessionAttachment } from "@/src/core";
+import { ATTACH_COPY, ATTACH_RULES, attachNote, eachFile, type SessionAttachment } from "@/src/core";
 import { ApiError, lockedIn } from "./api";
 import { Icon } from "./icons";
 
@@ -25,13 +25,19 @@ export const Attach = forwardRef<AttachHandle, { sessionId: string; attachments:
 		setBusy(true);
 		setNote(null);
 		let latest = attachments;
+		// A file chosen once the session is full is not sent at all (v4.2.1): it is counted, and said once.
+		let leftOut = 0;
 		const r = await eachFile(files, async (f) => {
+			if (latest.length >= ATTACH_RULES.maxPerSession) {
+				leftOut++;
+				return;
+			}
 			const form = new FormData();
 			form.append("file", f);
 			latest = (await lockedIn.attach(sessionId, form)).attachments;
 			onChange(latest);
 		});
-		setNote(r.failed.length ? MATERIALS_COPY.couldNotRead(r.failed) : null);
+		setNote(attachNote(r.failed, leftOut));
 		setBusy(false);
 	}
 	async function remove(attId: string) {

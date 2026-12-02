@@ -71,14 +71,22 @@ export function slideTitles(markdown: string): { number: number; title: string }
 	return parseSlides(markdown).map(({ number, title }) => ({ number, title }));
 }
 
-/** "(Slide 4)", "(Slides 4–5)", "(Slide 4, 6)" → [4, 5, 6] (sorted, unique). */
+/**
+ * "(Slide 4)", "(Slides 4–5)", "(Slide 4, 6)" → [4, 5, 6] (sorted, unique).
+ *
+ * The pattern reads every character once (v4.2.1). Before, three parts of it could each take the same run of
+ * spaces ("\s+", the list of numbers, and "\s*"), so "(Slide" followed by a long run of spaces and no closing
+ * bracket was tried every way round: 2,000 spaces took 2.4 seconds, on the server, with everything else waiting.
+ * It accepts exactly what the old one did: one space, then the numbers with their spaces, commas and dashes.
+ */
 export function parseSlideRefs(text: string | undefined): number[] {
 	if (!text) return [];
 	const refs = new Set<number>();
-	for (const m of text.matchAll(/\(\s*Slides?\s+([\d\s,–-]+(?:\s*(?:and|&)\s*\d+)?)\s*\)/gi)) {
-		const spec = m[1]!.replace(/\s*(?:and|&)\s*/gi, ",");
+	for (const m of text.matchAll(/\(\s*Slides?(\s[\d\s,–-]+(?:(?:and|&)\s*\d+\s*)?)\)/gi)) {
+		const spec = m[1]!.replace(/and|&/gi, ",");
 		for (const part of spec.split(",")) {
-			const range = part.trim().split(/\s*[–-]\s*/);
+			// Number() ignores the spaces round a number, and reads nothing at all as 0, as trimming first did.
+			const range = part.split(/[–-]/);
 			const a = Number(range[0]);
 			const b = range[1] !== undefined ? Number(range[1]) : a;
 			if (!Number.isInteger(a) || !Number.isInteger(b) || a <= 0) continue;
@@ -90,7 +98,8 @@ export function parseSlideRefs(text: string | undefined): number[] {
 
 /** The last slide a text names, in reading order ("… (Slide 12) … (Slide 4)" is 4), or null. */
 export function lastSlideRef(text: string | undefined): number | null {
-	const all = [...(text ?? "").matchAll(/\(\s*Slides?\s+[^)]*\)/gi)];
+	// One space, then anything up to the bracket: the same as "\s+[^)]*", without two parts that can both take a space (v4.2.1).
+	const all = [...(text ?? "").matchAll(/\(\s*Slides?\s[^)]*\)/gi)];
 	for (let i = all.length - 1; i >= 0; i--) {
 		const first = /\d+/.exec(all[i]![0]);
 		if (first && Number(first[0]) > 0) return Number(first[0]);
