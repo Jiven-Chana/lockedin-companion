@@ -74,7 +74,7 @@ export function RoutineSettings({ profile }: { profile: Profile }) {
 			)}
 			<div className="li-row" style={{ gap: 8 }}>
 				<Link href="/app/plan/chat?edit=1" className="li-btn">{r ? "Edit my routine" : "Fill in my routine"}</Link>
-				<Link href="/app/plan/chat" className="li-btn ghost">Plan my week with me again</Link>
+				<Link href="/app/plan/chat" className="li-btn ghost">Plan my week again</Link>
 			</div>
 		</div>
 	);

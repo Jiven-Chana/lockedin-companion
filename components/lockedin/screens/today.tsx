@@ -228,7 +228,7 @@ function StarterCards({ phone }: { phone: boolean }) {
 	const shown = (card: StarterCard) => !dismissedCards.includes(card);
 	const cards = [
 		shown("slides") && { key: "slides", title: "Add your slides", sub: "Lectures, a week or a whole semester. I'll write the questions.", href: "/app/library", dismiss: () => dismissCard("slides") },
-		shown("plan") && { key: "plan", title: "Plan my week with me (2 min)", sub: "A few quick questions, then study blocks in your free time.", href: "/app/plan/chat", dismiss: () => dismissCard("plan") },
+		shown("plan") && { key: "plan", title: "Plan my week (2 min)", sub: "A few quick questions, then study blocks in your free time.", href: "/app/plan/chat", dismiss: () => dismissCard("plan") },
 		phone && shown("phone") && { key: "phone", title: "Get questions on your phone", sub: "One question after a lecture, even with this laptop closed.", href: "/app/me#phone", dismiss: () => dismissCard("phone") },
 	].filter(Boolean) as { key: string; title: string; sub: string; href: string; dismiss: () => void }[];
 	if (!cards.length) return null;

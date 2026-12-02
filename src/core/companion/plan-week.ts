@@ -104,8 +104,53 @@ export interface PlanResult {
 	plannedMinutes: number;
 	/** All the free time this week could hold (blocks of blockMinutes, at most maxBlocksPerDay a day). */
 	roomMinutes: number;
-	/** False when the target is more than the week has room for: "Your week only has room for …". */
+	/** False when the target is more than the week has room for. */
 	fits: boolean;
+	/**
+	 * What stopped it reaching the target (v4.2, V-121), so Autofill says the true reason: "none" (it got there),
+	 * "week" (the cap of maxBlocksPerWeek), "day" (maxBlocksPerDay, while the days left have more free time),
+	 * or "time" (every free slot was used, or there was none). `fits` cannot tell these apart: it counts two a day.
+	 */
+	limit: PlanLimit;
+	/** How many proposals sit where a block was kept last week (v4.2): Autofill says so only when it is true. */
+	anchored: number;
+}
+
+export type PlanLimit = "none" | "week" | "day" | "time";
+
+/** What Autofill did, as the words need it (v4.2, V-121). */
+export interface AutofillFacts {
+	/** Blocks suggested by this press, and their minutes. */
+	added: number;
+	addedMinutes: number;
+	/** Minutes already kept that week plus the suggestions. */
+	plannedMinutes: number;
+	targetMinutes: number;
+	limit: PlanLimit;
+	anchored: number;
+	/** The week filled is the one today is in. */
+	thisWeek: boolean;
+}
+
+/**
+ * What Autofill says after every press, and the one next step beside it (v4.2, V-121). It used to say nothing
+ * when it worked and "room for 0 min. I've planned that." when the week was over. `next` is "keep-all" while
+ * suggestions wait to be kept, "next-week" when this week is short of free time, or null when there is nothing to do.
+ */
+export function autofillSays(f: AutofillFacts): { message: string; next: "keep-all" | "next-week" | null } {
+	const says = PLAN_COPY.autofill;
+	const added = says.added(f.added, f.addedMinutes, f.anchored > 0);
+	// Next week helps when this week ran out of days or of free time. It would not help against the weekly cap.
+	const nextWeek = f.thisWeek ? ("next-week" as const) : null;
+	if (f.limit === "none") return f.added === 0 ? { message: says.already(f.targetMinutes), next: null } : { message: added, next: "keep-all" };
+	if (f.limit === "time") {
+		if (f.added === 0) return { message: says.none(f.thisWeek), next: nextWeek };
+		return { message: says.little(f.addedMinutes, f.added, f.thisWeek), next: nextWeek ?? "keep-all" };
+	}
+	// A cap of LockedIn's own, two a day or ten a week: said as that, never as "no free time".
+	const cap = says.cap(f.limit, f.plannedMinutes, f.targetMinutes);
+	if (f.added === 0) return { message: `${cap} ${says.nothing}`, next: f.limit === "day" ? nextWeek : null };
+	return { message: `${added} ${cap}`, next: f.limit === "day" ? (nextWeek ?? "keep-all") : "keep-all" };
 }
 
 interface Busy { start: Date; end: Date; module?: string; lecture?: boolean }
@@ -213,25 +258,29 @@ export function proposeWeek(input: PlanInput): PlanResult {
 
 	const byDay: Slot[][] = [];
 	let room = alreadyMinutes;
+	// How many blocks the free time alone could hold, with no cap of LockedIn's (v4.2): tells "no free time" from "two a day".
+	let freeBlocks = 0;
 	for (let i = 0; i < 7; i++) {
 		const day = addDays(monday, i);
 		const slots = slotsOn(day, input, len, anchors);
 		byDay.push(slots);
 		// Room: how many non-overlapping blocks fit, up to the daily cap.
 		let fit = 0;
+		let free = 0;
 		let lastEnd = 0;
 		for (const s of [...slots].sort((a, b) => a.start.getTime() - b.start.getTime())) {
-			if (fit + (perDay.get(dateKey(day)) ?? 0) >= PLAN_RULES.maxBlocksPerDay) break;
-			if (s.start.getTime() >= lastEnd) {
-				fit++;
-				lastEnd = addMinutes(s.start, len + PLAN_RULES.bufferMinutes).getTime();
-			}
+			if (s.start.getTime() < lastEnd) continue;
+			free++;
+			lastEnd = addMinutes(s.start, len + PLAN_RULES.bufferMinutes).getTime();
+			if (fit + (perDay.get(dateKey(day)) ?? 0) < PLAN_RULES.maxBlocksPerDay) fit++;
 		}
 		room += fit * len;
+		freeBlocks += free;
 	}
 
 	const wanted = Math.max(0, input.targetMinutes - alreadyMinutes);
-	const count = Math.min(Math.ceil(wanted / len), PLAN_RULES.maxBlocksPerWeek - already.length);
+	const uncapped = Math.ceil(wanted / len);
+	const count = Math.min(uncapped, PLAN_RULES.maxBlocksPerWeek - already.length);
 	const chosen: Slot[] = [];
 	const taken = (s: Slot) => chosen.some((c) => c.day.getTime() === s.day.getTime() && Math.abs(c.start.getTime() - s.start.getTime()) < (len + PLAN_RULES.bufferMinutes) * 60_000);
 	const all = byDay.flat().sort((a, b) => b.score - a.score || a.start.getTime() - b.start.getTime());
@@ -268,7 +317,11 @@ export function proposeWeek(input: PlanInput): PlanResult {
 		};
 	});
 	const plannedMinutes = alreadyMinutes + proposals.length * len;
-	return { proposals, plannedMinutes, roomMinutes: room, fits: input.targetMinutes <= room };
+	// What stopped it, when it is short: the weekly cap when that many were placed; else two a day while the days
+	// left had more free slots than were used; else free time itself.
+	const short = chosen.length < uncapped;
+	const limit: PlanLimit = !short ? "none" : chosen.length >= count ? "week" : chosen.length < freeBlocks ? "day" : "time";
+	return { proposals, plannedMinutes, roomMinutes: room, fits: input.targetMinutes <= room, limit, anchored: proposals.filter((p) => p.anchorOf).length };
 }
 
 // ─── moving a block from the phone (v2.1 part B) ────────────────────────────

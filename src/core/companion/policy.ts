@@ -834,7 +834,37 @@ export const PLAN_COPY = {
 		const m = minutes % 60;
 		return h && m ? `${h} h ${m}` : h ? `${h} h` : `${m} min`;
 	},
+	/** Setup's week step, when the total is more than the week can hold. Autofill on Week has its own words (v4.2). */
 	weekTooFull: (minutes: number) => `Your week only has room for ${PLAN_COPY.hours(minutes)}. I've planned that.`,
+	/** The one button that opens the conversation (v4.2, V-121). */
+	planMyWeek: "Plan my week",
+	/**
+	 * The instant planner (v4.2, V-121): it fills free time with suggested blocks, and always says what it did.
+	 * "From last week" is not in its name: it prefers the times kept last week, and does not copy the week.
+	 */
+	autofill: {
+		button: "Autofill my week",
+		nextWeek: "Autofill next week",
+		added: (n: number, minutes: number, anchored: boolean) =>
+			`Added ${n} suggested ${n === 1 ? "block" : "blocks"} (${PLAN_COPY.hours(minutes)})${anchored ? ", at the times you kept last week where I could" : " in your free time"}. ${n === 1 ? "It is dashed until you keep it." : "They are dashed until you keep them."}`,
+		already: (target: number) => `Your week already has your ${PLAN_COPY.hours(target)}. Nothing to add.`,
+		little: (minutes: number, n: number, thisWeek: boolean) =>
+			`Only ${PLAN_COPY.hours(minutes)} of free time is left ${thisWeek ? "this" : "that"} week, so I suggested that. ${n === 1 ? "The block is dashed until you keep it." : "The blocks are dashed until you keep them."}`,
+		none: (thisWeek: boolean) => `No free time left ${thisWeek ? "this" : "that"} week.`,
+		/** A cap of LockedIn's own is what stopped it: ten a week, or two a day when the days left have more free time than that. */
+		cap: (per: "week" | "day", planned: number, target: number) =>
+			`LockedIn suggests at most ${per === "week" ? PLAN_RULES.maxBlocksPerWeek : PLAN_RULES.maxBlocksPerDay} blocks a ${per}, so this is ${PLAN_COPY.hours(planned)} of your ${PLAN_COPY.hours(target)}.`,
+		nothing: "Nothing to add.",
+		needsTarget: "Choose a weekly target first.",
+		busy: "Filling…",
+	},
+	/** On Week before a target is chosen. */
+	noTarget: "Press “Plan my week” for a two-minute conversation, or choose a weekly target and press “Autofill my week”.",
+	/** A block's card on Week (v4.2, V-122): it closes with a word, and removing is a word too, with one Undo. */
+	close: "Close",
+	remove: "Remove",
+	removed: (start: string) => `Removed the ${start} block.`,
+	removeUndone: "Put back.",
 	checkin: (started: number, minutes: number) =>
 		`Last week: ${started} ${started === 1 ? "block" : "blocks"} started, ${PLAN_COPY.hours(minutes).replace(/ h (\d+)$/, " h $1 min")}. How did it feel?`,
 	feelings: { "too-much": "Too much", "about-right": "About right", "too-little": "Too little" } as const,
@@ -850,7 +880,7 @@ export const PLAN_COPY = {
 		gap: "a free gap in your day",
 	},
 	/** Above the timetable (v2.2, LF-10: moving a block had to be explained to two testers). */
-	dragHint: "Drag a study block to move it, or click it for Move and Remove.",
+	dragHint: "Drag a study block to move it, or click it for its options. Click away to close.",
 	/** "Re-plan the rest of my week" (v2.2): only when the student asks. A passed block is "not started", never anything worse (R-6). */
 	replan: {
 		button: "Re-plan the rest of my week",
@@ -932,14 +962,25 @@ export function claudePlanLabel(plan: string | null | undefined): string | null 
 	return plan[0]!.toUpperCase() + plan.slice(1).toLowerCase();
 }
 
-/** Onboarding step 2's "Where do I find my link?" (decided 24 Nov; the Birmingham route was found 24 Nov). */
+/**
+ * Onboarding step 2's "Where do I find my link?" (decided 24 Nov). v4.2 (V-123): numbered steps in Jiven's words.
+ * The button is "Connect calendar", not Download; H03 "found the calendar-linking instructions unclear and needed help".
+ */
 export const CALENDAR_COPY = {
 	findLinkLabel: "Where do I find my link?",
-	findLink: [
-		"University of Birmingham: in the myUoB app, open Calendar → Go to event → Download, then copy the link it gives you.",
-		"Google, Outlook or Apple: use the calendar's “secret iCal address” or “publish” link.",
-		"Keep it private: anyone with it can see your timetable.",
+	university: "University of Birmingham",
+	steps: [
+		"Go to the myUoB website and sign in.",
+		"Open Calendar.",
+		"Click any lecture.",
+		"Click “Go to event”. A new tab opens.",
+		"In the new tab, click “Connect calendar” at the top right, next to the Download button.",
+		"Choose “Apple Calendar”, even if you use another calendar. Then click “Next”.",
+		"Copy the link it shows.",
+		"Paste it in the box above.",
 	],
+	other: "Another university, Google or Outlook: use the calendar’s “secret iCal address” or “publish” link.",
+	private: "Keep it private: anyone with it can see your timetable.",
 } as const;
 
 /** Course material (F-104, V-18). */
