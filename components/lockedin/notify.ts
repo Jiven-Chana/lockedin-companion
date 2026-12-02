@@ -25,7 +25,7 @@ export function useLaptopNotify() {
 	const on = laptopNotify && permission === "granted";
 
 	/** Switch on. Resolves to what to tell the student when it did not work, or null when it did. */
-	const turnOn = useCallback(async (opts: { phonePaired?: boolean } = {}): Promise<string | null> => {
+	const turnOn = useCallback(async (): Promise<string | null> => {
 		if (typeof Notification === "undefined") return notifyRefusal(place, "unsupported");
 		let asked: NotifyPermission;
 		try {
@@ -34,12 +34,17 @@ export function useLaptopNotify() {
 			asked = "denied";
 		}
 		setPermission(asked);
-		void lockedIn.event("settings_changed", { changed: ["notifications"], granted: asked === "granted" });
-		if (asked !== "granted") return notifyRefusal(place, asked);
+		if (asked !== "granted") {
+			// A refusal changes nothing that is saved, so the page logs it. Switching on is logged by the server when it is saved.
+			void lockedIn.event("settings_changed", { changed: ["notifications"], granted: false });
+			return notifyRefusal(place, asked);
+		}
 		await setLaptopNotify(true);
+		// Asked now, not remembered: a phone may have been paired on this very page a moment ago.
+		const phonePaired = await lockedIn.today().then((t) => t.phonePaired).catch(() => false);
 		// One at once: the system asks its own "allow?" question now, and the student sees that it works.
 		try {
-			new Notification(NOTIFY_COPY.confirm.title, { body: opts.phonePaired ? NOTIFY_COPY.confirm.bodyPhone : NOTIFY_COPY.confirm.body, tag: "li-notify-on" });
+			new Notification(NOTIFY_COPY.confirm.title, { body: phonePaired ? NOTIFY_COPY.confirm.bodyPhone : NOTIFY_COPY.confirm.body, tag: "li-notify-on" });
 		} catch {
 			/* a browser that only notifies from a service worker: the switch is still on */
 		}

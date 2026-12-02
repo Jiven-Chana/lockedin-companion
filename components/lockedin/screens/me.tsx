@@ -68,8 +68,10 @@ export function MeScreen() {
 		setMsg(null);
 		if (notify.on) return void notify.turnOff();
 		// Sends one notification at once (V-125); what comes back is what to say when it could not be switched on.
-		const refused = await notify.turnOn({ phonePaired });
+		const refused = await notify.turnOn();
 		if (refused) setMsg(refused);
+		// The line about a paired phone, read again: pairing is done on this page.
+		void today.reload();
 	}
 
 	const modules = profile.data?.modules ?? [];
@@ -172,7 +174,7 @@ export function MeScreen() {
 				{confirmDelete ? (
 					<div className="li-row">
 						<b>Delete your profile, sessions, answers and notifications?</b>
-						<button type="button" className="li-btn primary" onClick={async () => { await lockedIn.deleteAll(); router.replace("/app/welcome"); }}>Yes, delete everything</button>
+						<button type="button" className="li-btn primary" onClick={async () => { await lockedIn.deleteAll(); window.dispatchEvent(new Event("li:refresh")); router.replace("/app/welcome"); }}>Yes, delete everything</button>
 						<button type="button" className="li-btn" onClick={() => setConfirmDelete(false)}>Keep it</button>
 					</div>
 				) : <button type="button" className="li-btn" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmDelete(true)}>Delete all my data</button>}

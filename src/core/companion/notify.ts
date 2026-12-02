@@ -52,3 +52,15 @@ export function cleanDismissedCards(raw: unknown): StarterCard[] | null {
 	if (!raw.every((c): c is StarterCard => typeof c === "string" && (STARTER_CARDS as readonly string[]).includes(c))) return null;
 	return STARTER_CARDS.filter((c) => raw.includes(c));
 }
+
+/**
+ * A nudge is announced at most once, and only if the laptop could announce
+ * it when it was first seen. One that was already on the screen while the
+ * switch was off is not announced when the switch is turned on: the student
+ * is looking at it. `seen` is the shell's own record, and is added to.
+ */
+export function announceOnce(seen: Set<string>, nudgeId: string, notifies: boolean): boolean {
+	if (seen.has(nudgeId)) return false;
+	seen.add(nudgeId);
+	return notifies;
+}

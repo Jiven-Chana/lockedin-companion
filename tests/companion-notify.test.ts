@@ -23,6 +23,7 @@ import { describe, it } from "node:test";
 import {
 	NOTIFY_COPY,
 	STARTER_CARDS,
+	announceOnce,
 	cleanDismissedCards,
 	laptopNotifies,
 	notifyHelp,
@@ -75,6 +76,23 @@ describe("when the laptop shows a real notification", () => {
 		["switched on and allowed, with a phone paired", { pref: true, permission: "granted", phonePaired: true }, false],
 	];
 	for (const [name, input, want] of cases) it(name, () => assert.equal(laptopNotifies(input), want));
+});
+
+describe("a nudge is announced at most once (found in review)", () => {
+	it("the first time it is seen, when the laptop may", () => {
+		const seen = new Set<string>();
+		assert.equal(announceOnce(seen, "n1", true), true);
+		assert.equal(announceOnce(seen, "n1", true), false, "the next tick does not announce it again");
+		assert.equal(announceOnce(seen, "n2", true), true);
+	});
+	it("one already on the screen while the switch was off is not announced when the switch is turned on", () => {
+		const seen = new Set<string>();
+		assert.equal(announceOnce(seen, "n1", false), false);
+		// The switch is turned on in Me, and the shell ticks again at once.
+		assert.equal(announceOnce(seen, "n1", true), false);
+		// The next nudge is announced.
+		assert.equal(announceOnce(seen, "n2", true), true);
+	});
 });
 
 describe("the words", () => {
@@ -189,9 +207,34 @@ describe("the screens", () => {
 	it("the shell, Me and the end of a session share one switch, so a change is known at once", () => {
 		for (const [name, src] of [["shell", shell], ["me", me], ["session", session]] as const) assert.match(src, /useLaptopNotify\(/, name);
 	});
-	it("the shell notifies by the one rule", () => {
+	it("the shell notifies by the one rule, once, and asks whether a phone is paired when it has a nudge to announce", () => {
 		assert.match(shell, /laptopNotifies\(/);
+		assert.match(shell, /announceOnce\(notified\.current, /);
 		assert.doesNotMatch(shell, /Notification\.permission === "granted"/);
+		// Pairing happens on Me while the shell stays up: what it read when it was first drawn would be stale.
+		assert.match(shell, /await pairedNow\(\)/);
+	});
+	it("switching on asks afresh whether a phone is paired, wherever it is pressed", () => {
+		const hook = read("components/lockedin/notify.ts");
+		assert.match(hook, /lockedIn\.today\(\)/);
+		assert.doesNotMatch(session, /turnOn\(\{/, "the end of a session does not pass its own, older answer");
+	});
+	it("a switch-on is logged once: by the server when it is saved, by the page only when it was refused", () => {
+		const hook = read("components/lockedin/notify.ts");
+		assert.match(hook, /granted: false/);
+		assert.doesNotMatch(hook, /granted: asked === "granted"/);
+	});
+	it("the root reads the switch and the cards again after a reset or \"Delete all my data\"", () => {
+		const root = read("components/lockedin/root.tsx");
+		assert.match(root, /addEventListener\("li:refresh", refreshProfile\)/);
+		assert.match(root, /addEventListener\("li:clock", refreshProfile\)/);
+		assert.match(me, /deleteAll\(\);\s*window\.dispatchEvent\(new Event\("li:refresh"\)\)/);
+	});
+	it("a card is dismissed outside React's state updater, so it is saved once", () => {
+		const root = read("components/lockedin/root.tsx");
+		const fn = /const dismissCard = useCallback\(([\s\S]*?)\}, \[\]\);/.exec(root)?.[1] ?? "";
+		assert.ok(fn.length > 0);
+		assert.doesNotMatch(fn, /setDismissed\(\(/, "no side effect inside an updater function");
 	});
 	it("the break-is-over notification follows the switch too", () => {
 		assert.doesNotMatch(session, /Notification\.permission === "granted"\) new Notification/);

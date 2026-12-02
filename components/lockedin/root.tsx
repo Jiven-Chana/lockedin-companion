@@ -59,14 +59,32 @@ export function LockedInRoot({ initial, initialModules = [], initialPrefs, demo,
 		// Not onboarded yet: keep the choice for this visit.
 		await lockedIn.updateProfile({ prefs: { laptopNotify: on } }).then((p) => setNotifyState(p.prefs.laptopNotify === true)).catch(() => undefined);
 	}, []);
+	// The latest list, for `dismissCard`: saving is a side effect, so it is not done inside a state updater.
+	const dismissedNow = useRef(dismissedCards);
 	const dismissCard = useCallback((card: StarterCard) => {
-		setDismissed((was) => {
-			if (was.includes(card)) return was;
-			const next = [...was, card];
-			void lockedIn.updateProfile({ prefs: { dismissedCards: next } }).then((p) => setDismissed(p.prefs.dismissedCards ?? next)).catch(() => undefined);
-			return next;
-		});
+		if (dismissedNow.current.includes(card)) return;
+		const next = [...dismissedNow.current, card];
+		dismissedNow.current = next;
+		setDismissed(next);
+		// The page keeps its own list: an answer to an earlier save must not bring back a card dismissed since.
+		void lockedIn.updateProfile({ prefs: { dismissedCards: next } }).catch(() => undefined);
 	}, []);
+	// After "Delete all my data" or a facilitator's reset the profile is another one: read the switch and the cards again.
+	const refreshProfile = useCallback(() => {
+		lockedIn.profile().then((p) => {
+			setNotifyState(p?.prefs.laptopNotify === true);
+			dismissedNow.current = p?.prefs.dismissedCards ?? [];
+			setDismissed(dismissedNow.current);
+		}).catch(() => undefined);
+	}, []);
+	useEffect(() => {
+		window.addEventListener("li:refresh", refreshProfile);
+		window.addEventListener("li:clock", refreshProfile);
+		return () => {
+			window.removeEventListener("li:refresh", refreshProfile);
+			window.removeEventListener("li:clock", refreshProfile);
+		};
+	}, [refreshProfile]);
 	const [modules, setModules] = useState<ModuleRef[]>(initialModules);
 	const refreshModules = useCallback(() => {
 		lockedIn.profile().then((p) => { if (p) setModules(p.modules.map((m) => ({ code: m.code, ...(m.colour ? { colour: m.colour } : {}) }))); }).catch(() => undefined);
