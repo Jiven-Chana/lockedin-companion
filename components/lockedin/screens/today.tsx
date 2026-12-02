@@ -228,7 +228,7 @@ function StarterCards({ phone }: { phone: boolean }) {
 	const [hidePhone, setHidePhone] = useLocalFlag("li-card-phone");
 	const cards = [
 		!hideSlides && { key: "slides", title: "Add your slides", sub: "Lectures, a week or a whole semester. I'll write the questions.", href: "/app/library", dismiss: () => setHideSlides(true) },
-		!hidePlan && { key: "plan", title: "Plan my week with me (2 min)", sub: "A few quick questions, then study blocks in your free time.", href: "/app/plan/chat", dismiss: () => setHidePlan(true) },
+		!hidePlan && { key: "plan", title: "Plan my week (2 min)", sub: "A few quick questions, then study blocks in your free time.", href: "/app/plan/chat", dismiss: () => setHidePlan(true) },
 		phone && !hidePhone && { key: "phone", title: "Get questions on your phone", sub: "One question after a lecture, even with this laptop closed.", href: "/app/me#phone", dismiss: () => setHidePhone(true) },
 	].filter(Boolean) as { key: string; title: string; sub: string; href: string; dismiss: () => void }[];
 	if (!cards.length) return null;

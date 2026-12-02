@@ -762,6 +762,7 @@ export const COMPANION_EVENT_TYPES = [
 	"plan_accepted",
 	"plan_moved",
 	"plan_removed",
+	"plan_remove_undone",
 	// v2.2: "Re-plan the rest of my week" and its Undo
 	"plan_replanned",
 	"plan_replan_undone",

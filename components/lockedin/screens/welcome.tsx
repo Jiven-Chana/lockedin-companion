@@ -107,10 +107,16 @@ function TimetableStep({ view, busy, onSave }: { view: SetupView; busy: boolean;
 			{!view.calendar ? (
 				<div className="li-row li-small" style={{ gap: 16 }}>
 					{!useFile ? (
-						<details style={{ flexGrow: 1 }}>
+						/* Numbered steps, shown open (v4.2, V-123): H03 needed help to find the link. */
+						<details open style={{ flexGrow: 1 }}>
 							<summary style={{ cursor: "pointer" }}>{CALENDAR_COPY.findLinkLabel}</summary>
-							<div className="li-stack" style={{ gap: 4, marginTop: 6 }}>
-								{CALENDAR_COPY.findLink.map((line) => <span key={line} className="li-muted">{line}</span>)}
+							<div className="li-stack" style={{ gap: 6, marginTop: 8 }}>
+								<b>{CALENDAR_COPY.university}</b>
+								<ol style={{ margin: 0, paddingLeft: 22 }}>
+									{CALENDAR_COPY.steps.map((step) => <li key={step} style={{ marginBottom: 3 }}>{step}</li>)}
+								</ol>
+								<span className="li-muted">{CALENDAR_COPY.other}</span>
+								<span className="li-muted">{CALENDAR_COPY.private}</span>
 							</div>
 						</details>
 					) : <span style={{ flexGrow: 1 }} />}

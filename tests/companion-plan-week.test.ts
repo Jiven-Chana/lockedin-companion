@@ -17,6 +17,7 @@ import {
 	PLAN_COPY,
 	PLAN_RULES,
 	pacedUnits,
+	autofillSays,
 	proposeTarget,
 	proposeWeek,
 	validateRoutine,
@@ -98,7 +99,8 @@ describe("proposing the week", () => {
 		assert.equal(r.fits, false);
 		assert.equal(r.roomMinutes, 100);
 		assert.equal(r.proposals.length, 2);
-		assert.equal(PLAN_COPY.weekTooFull(r.roomMinutes), "Your week only has room for 1 h 40. I've planned that.");
+		// v4.2 (V-121): said as what was suggested, with the blocks named as waiting to be kept.
+		assert.equal(autofillSays({ added: 2, addedMinutes: 100, plannedMinutes: r.plannedMinutes, targetMinutes: 600, fits: r.fits, capped: r.capped, anchored: r.anchored, thisWeek: true }).message, "Only 1 h 40 of free time is left this week, so I suggested that. The blocks are dashed until you keep them.");
 	});
 
 	it("a block right after a lecture studies that module; the rest follow the pacing order", () => {
@@ -264,7 +266,7 @@ describe("the Sunday check-in", () => {
 
 describe("no guilt in any wording (R-6, BC §6)", () => {
 	const strings = [
-		PLAN_COPY.weekTooFull(200), PLAN_COPY.checkin(0, 0), PLAN_COPY.checkin(3, 130), PLAN_COPY.targetProposal(90), PLAN_COPY.keepTarget(60), ...Object.values(PLAN_COPY.feelings),
+		PLAN_COPY.autofill.little(200, 4, true), PLAN_COPY.autofill.none(true), PLAN_COPY.autofill.cap(500, 600), PLAN_COPY.checkin(0, 0), PLAN_COPY.checkin(3, 130), PLAN_COPY.targetProposal(90), PLAN_COPY.keepTarget(60), ...Object.values(PLAN_COPY.feelings),
 		NUDGE_TEXT.n1("HCI", 5, 10), NUDGE_TEXT.n3("Tuesday"), NUDGE_TEXT.n4(3, 6), NUDGE_TEXT.block(50),
 	];
 	for (const s of strings) it(s, () => assert.doesNotMatch(s, /\b(overdue|behind|streak|you haven't)\b/i));

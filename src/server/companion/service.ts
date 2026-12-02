@@ -39,7 +39,7 @@ import type { BankQuestion } from "../../core/companion/study-pack.ts";
 import { SetupChat } from "./setup-chat.ts";
 import { PhoneLink, RelayClient } from "./phone.ts";
 import { MODULE_COLOUR_CHOICES, moduleLook } from "../../core/companion/look.ts";
-import { blockWhy, clampBlockMinutes, freeTimes, moveTimes, openBlocks, pacedUnits, placementProblem, proposeWeek, replanWeek } from "../../core/companion/plan-week.ts";
+import { autofillSays, blockWhy, clampBlockMinutes, freeTimes, moveTimes, openBlocks, pacedUnits, placementProblem, proposeWeek, replanWeek } from "../../core/companion/plan-week.ts";
 import type { PhoneBlockLines, PhonePractisePool, PhoneWeek } from "../../core/companion/sync.ts";
 import { buildRound, savedAfter, type RoundRef } from "../../core/companion/phone-round.ts";
 import { closeGaps, gapsByIdea, GENERAL_IDEA, ideaKeyOfMiss, type RightAnswer } from "../../core/companion/gaps.ts";
@@ -1393,8 +1393,14 @@ export class CompanionService {
 			newId: () => this.id("blk"),
 		});
 		this.store.saveBlocks([...all.filter((x) => !(x.status === "proposed" && x.date >= from && x.date <= to)), ...r.proposals]);
-		this.log("plan_proposed", { week: from, proposals: r.proposals.length, plannedMinutes: r.plannedMinutes, target, roomMinutes: r.roomMinutes, fits: r.fits, gaps: r.proposals.filter((p) => p.reason === "gap").length });
-		return { ...this.plan(from), roomMinutes: r.roomMinutes, fits: r.fits, message: r.fits ? null : PLAN_COPY.weekTooFull(r.roomMinutes) };
+		// What it did, said every time (v4.2, V-121): it used to say nothing when it worked.
+		const added = r.proposals.length;
+		const said = autofillSays({
+			added, addedMinutes: r.proposals.reduce((n, x) => n + x.minutes, 0), plannedMinutes: r.plannedMinutes, targetMinutes: target,
+			fits: r.fits, capped: r.capped, anchored: r.anchored, thisWeek: from === dateKey(this.mondayOf(now)),
+		});
+		this.log("plan_proposed", { week: from, proposals: added, plannedMinutes: r.plannedMinutes, target, roomMinutes: r.roomMinutes, fits: r.fits, capped: r.capped, next: said.next, gaps: r.proposals.filter((p) => p.reason === "gap").length });
+		return { ...this.plan(from), roomMinutes: r.roomMinutes, fits: r.fits, message: said.message, autofill: { added, ...said } };
 	}
 
 	/**
@@ -1521,6 +1527,26 @@ export class CompanionService {
 		if (p.status === "accepted" && block.status !== "accepted") this.log("plan_accepted", data);
 		if (p.status === "removed") this.log("plan_removed", data);
 		if (p.status === "started" && block.status !== "started") this.log("block_started", { ...data, via: "plan" });
+		return next;
+	}
+
+	/**
+	 * Undo of "Remove" (v4.2, V-122): the block goes back as it was, kept or only suggested. Not on top of
+	 * anything that has taken its time since. It is not logged as keeping a block.
+	 */
+	restoreBlock(blockId: string, raw: unknown): StudyBlock {
+		const status = ((raw ?? {}) as { status?: unknown }).status;
+		if (status !== "accepted" && status !== "proposed") throw badRequest("status must be accepted or proposed");
+		const blocks = this.store.blocks();
+		const block = blocks.find((b) => b.id === blockId);
+		if (!block) throw notFound("block");
+		if (block.status !== "removed") throw new CompanionError("block_not_removed", 409, "That block is still in your week.");
+		const next: StudyBlock = { ...block, status };
+		const profile = this.requireProfile();
+		const problem = placementProblem({ block: next, lectures: this.store.lectures(), commitments: profile.routine?.commitments ?? [], blocks, quietHours: profile.prefs.quietHours });
+		if (problem) throw new CompanionError("block_overlaps", 409, PLACEMENT_COPY[problem], { problem });
+		this.store.saveBlocks(blocks.map((b) => (b.id === blockId ? next : b)));
+		this.log("plan_remove_undone", { blockId, date: next.date, start: next.start, minutes: next.minutes, status });
 		return next;
 	}
 
