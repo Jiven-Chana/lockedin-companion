@@ -1220,6 +1220,37 @@ export const NUDGE_TEXT = {
 	n5Title: "Your week",
 } as const;
 
+/** Today's starter cards (F-112). A dismissed one is kept in the profile (v4.2, V-125). */
+export const STARTER_CARDS = ["slides", "plan", "phone"] as const;
+export type StarterCard = (typeof STARTER_CARDS)[number];
+
+/**
+ * Notifications on the laptop (v4.2, V-125). The desktop app cannot read the
+ * system's answer to "allow notifications?", so switching on sends one, and
+ * `help` says where to look if nothing appeared.
+ */
+export const NOTIFY_COPY = {
+	confirm: {
+		title: "LockedIn",
+		body: "Notifications are on. A question will arrive like this.",
+		/** With a phone paired the phone has the notification (V-44), so the laptop does not promise one. */
+		bodyPhone: "Notifications are on. With your phone paired, questions go to your phone.",
+	},
+	help: {
+		mac: "Nothing appeared? Turn LockedIn on in System Settings, Notifications.",
+		windows: "Nothing appeared? Turn LockedIn on in Settings, System, Notifications.",
+		linux: "Nothing appeared? Turn LockedIn on in your system's notification settings.",
+	},
+	refused: {
+		mac: "Notifications for LockedIn are switched off on this computer. Turn them on in System Settings, Notifications, LockedIn.",
+		windows: "Notifications for LockedIn are switched off on this computer. Turn them on in Settings, System, Notifications.",
+		linux: "Notifications for LockedIn are switched off on this computer. Turn them on in your system's notification settings.",
+		browser: "Notifications are blocked for this site in your browser settings.",
+	},
+	unsupported: "This browser can't show notifications.",
+	phonePaired: "Your phone is paired, so it gets the notification and this laptop shows the card only.",
+} as const;
+
 export const DEFAULT_PREFS: Profile["prefs"] = {
 	nudgesPerDay: 1, // R-1
 	quietHours: { from: "22:00", to: "08:00" },

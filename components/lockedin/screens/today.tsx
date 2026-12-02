@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AI_COPY, HANDOFF_COPY, PLAN_COPY, PRACTISE_COPY, SESSION_BUDGETS, SESSION_COPY, sessionKindForNudge, type SessionSpec } from "@/src/core";
+import { AI_COPY, HANDOFF_COPY, PLAN_COPY, PRACTISE_COPY, SESSION_BUDGETS, SESSION_COPY, sessionKindForNudge, type SessionSpec, type StarterCard } from "@/src/core";
 import { lockedIn } from "../api";
-import { fmtDay, fmtTime, useData, useLocalFlag, usePoll } from "../hooks";
+import { fmtDay, fmtTime, useData, usePoll } from "../hooks";
 import { Icon, ModuleMark, StatusTag } from "../icons";
 import { UpdateNotice } from "../update";
 import { Tint, useLockedIn } from "../root";
@@ -223,13 +223,13 @@ function Tower({ done, total }: { done: number; total: number }) {
  * (F-112).
  */
 function StarterCards({ phone }: { phone: boolean }) {
-	const [hideSlides, setHideSlides] = useLocalFlag("li-card-slides");
-	const [hidePlan, setHidePlan] = useLocalFlag("li-card-plan");
-	const [hidePhone, setHidePhone] = useLocalFlag("li-card-phone");
+	// A dismissed card stays dismissed (v4.2, V-125): in the profile, which the desktop app keeps between starts.
+	const { dismissedCards, dismissCard } = useLockedIn();
+	const shown = (card: StarterCard) => !dismissedCards.includes(card);
 	const cards = [
-		!hideSlides && { key: "slides", title: "Add your slides", sub: "Lectures, a week or a whole semester. I'll write the questions.", href: "/app/library", dismiss: () => setHideSlides(true) },
-		!hidePlan && { key: "plan", title: "Plan my week (2 min)", sub: "A few quick questions, then study blocks in your free time.", href: "/app/plan/chat", dismiss: () => setHidePlan(true) },
-		phone && !hidePhone && { key: "phone", title: "Get questions on your phone", sub: "One question after a lecture, even with this laptop closed.", href: "/app/me#phone", dismiss: () => setHidePhone(true) },
+		shown("slides") && { key: "slides", title: "Add your slides", sub: "Lectures, a week or a whole semester. I'll write the questions.", href: "/app/library", dismiss: () => dismissCard("slides") },
+		shown("plan") && { key: "plan", title: "Plan my week (2 min)", sub: "A few quick questions, then study blocks in your free time.", href: "/app/plan/chat", dismiss: () => dismissCard("plan") },
+		phone && shown("phone") && { key: "phone", title: "Get questions on your phone", sub: "One question after a lecture, even with this laptop closed.", href: "/app/me#phone", dismiss: () => dismissCard("phone") },
 	].filter(Boolean) as { key: string; title: string; sub: string; href: string; dismiss: () => void }[];
 	if (!cards.length) return null;
 	return (
