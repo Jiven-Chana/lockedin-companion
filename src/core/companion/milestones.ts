@@ -163,3 +163,42 @@ export function milestoneSummary<M extends { earnedAt: string | null }>(mileston
 	const latest = earned.reduce<M | null>((best, m) => (best === null || m.earnedAt! >= best.earnedAt! ? m : best), null);
 	return { earned: earned.length, total: milestones.length, latest, next: milestones.find((m) => !m.earnedAt) ?? null };
 }
+
+/** A milestone as a stop on the path: reached, the next one, or still ahead. */
+export interface PathStop<M> {
+	milestone: M;
+	state: "earned" | "next" | "ahead";
+}
+
+/**
+ * The milestones as stops along one route (v4.2, V-120; H03: "locations on a
+ * map for milestones reached"). The ones earned come first, in the order
+ * they were earned (the list's order when two share a moment); then the
+ * next one, which is the one the block names as next; then the rest, in the
+ * list's order. It only orders them: what is earned, and when, is untouched,
+ * and nothing earned is ever shown as anything else (V-35).
+ */
+export function milestonePath<M extends { earnedAt: string | null }>(milestones: readonly M[]): PathStop<M>[] {
+	const earned = milestones.filter((m) => m.earnedAt).map((m, i) => ({ m, i })).sort((a, b) => (a.m.earnedAt! < b.m.earnedAt! ? -1 : a.m.earnedAt! > b.m.earnedAt! ? 1 : a.i - b.i));
+	const ahead = milestones.filter((m) => !m.earnedAt);
+	return [
+		...earned.map(({ m }) => ({ milestone: m, state: "earned" as const })),
+		...ahead.map((m, i) => ({ milestone: m, state: i === 0 ? ("next" as const) : ("ahead" as const) })),
+	];
+}
+
+/** The milestones that count ideas ever secured, and how many each needs. The numbers are the ones `earnedMilestones` uses. */
+const IDEA_COUNTS: Partial<Record<string, number>> = { "ideas-10": 10, "ideas-25": 25, "ideas-50": 50 };
+
+/**
+ * How many more ideas a counting milestone needs, from the number secured so
+ * far (ever, as the milestone counts them: an idea that later goes "to
+ * revisit" still counts). Null for a milestone that is not a count, and
+ * when there is nothing left to say.
+ */
+export function milestoneToGo(id: string, securedEver: number): number | null {
+	const needs = IDEA_COUNTS[id];
+	if (needs === undefined || !Number.isInteger(securedEver) || securedEver < 0) return null;
+	const left = needs - securedEver;
+	return left > 0 ? left : null;
+}

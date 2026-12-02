@@ -45,7 +45,7 @@ import { buildRound, savedAfter, type RoundRef } from "../../core/companion/phon
 import { closeGaps, gapsByIdea, GENERAL_IDEA, ideaKeyOfMiss, type RightAnswer } from "../../core/companion/gaps.ts";
 import { ideaKeyOf, pickPractise, type IdeaStanding, type PractiseCandidate } from "../../core/companion/practise.ts";
 import { fadingAt, moduleShares, replayScore, scoreAt, scoreSeries, termFor, type ModuleShare, type PackIdea, type QuestionInfo, type ScorePoint, type ScoreRange } from "../../core/companion/score.ts";
-import { earnedMilestones, needsAttention, type AttentionLine } from "../../core/companion/milestones.ts";
+import { earnedMilestones, milestoneToGo, needsAttention, type AttentionLine } from "../../core/companion/milestones.ts";
 import { scheduleWeek, type NudgeQuestion } from "../../core/companion/nudges.ts";
 import { FEELINGS, lastWeekSummary, proposeTarget, type Feeling } from "../../core/companion/checkin.ts";
 import { validateRoutine } from "../../core/companion/routine.ts";
@@ -3425,7 +3425,13 @@ export class CompanionService {
 			}
 		}
 		if (changed) this.store.saveMilestones(kept);
-		const milestones = MILESTONES.map((m) => ({ ...m, earnedAt: kept[m.id] ?? null }));
+		// How many more a counting milestone needs (v4.2, V-120), from ideas ever secured, as the milestone itself counts them.
+		const securedEver = [...replay.ideas.values()].filter((i) => i.securedAt !== null).length;
+		const milestones = MILESTONES.map((m) => {
+			const earnedAt = kept[m.id] ?? null;
+			const toGo = earnedAt ? null : milestoneToGo(m.id, securedEver);
+			return { ...m, earnedAt, ...(toGo !== null ? { toGo } : {}) };
+		});
 
 		const series = Object.fromEntries(
 			(["week", "month", "term"] as const).map((range) => [

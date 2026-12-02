@@ -152,7 +152,8 @@ export interface ProgressData {
 	ideas: Record<string, { title: string; unit: string; module: string }>;
 	modules: { code: string; name: string; hasMaterial: boolean; lastActivity: string | null; shares: Record<ScoreRange, { points: number; minutes: number }> }[];
 	attention: ProgressAttention[];
-	milestones: { id: string; group: "learning" | "discipline" | "rounded"; title: string; how: string; earnedAt: string | null }[];
+	/** `toGo` (v4.2): how many more ideas a counting milestone needs, when it is not yet earned. */
+	milestones: { id: string; group: "learning" | "discipline" | "rounded"; title: string; how: string; earnedAt: string | null; toGo?: number }[];
 	week: { sessions: number; questionsAnswered: number; readyToRevisit: number };
 	welcomeBack: TodayData["welcomeBack"];
 }

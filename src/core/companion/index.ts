@@ -37,6 +37,7 @@ export * from "./diagram.ts";
 export * from "./picture.ts";
 export * from "./score.ts";
 export * from "./milestones.ts";
+export * from "./phone-icon.ts";
 export * from "./practise.ts";
 export * from "./gaps.ts";
 export * from "./learn.ts";

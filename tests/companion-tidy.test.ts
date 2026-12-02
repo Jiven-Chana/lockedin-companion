@@ -105,7 +105,7 @@ describe("the Milestones block on Progress says three things", () => {
 		assert.deepEqual(milestoneSummary([]), { earned: 0, total: 0, latest: null, next: null });
 	});
 	it("the words are the policy's", () => {
-		assert.equal(PROGRESS_COPY.seeAll(15), "See all 15");
+		assert.equal(PROGRESS_COPY.wholePath, "See the whole path", "v4.2 (V-120): the panel is the whole path");
 		assert.equal(PROGRESS_COPY.toRevisit, "To revisit");
 		assert.equal(PROGRESS_COPY.latest, "Latest");
 		assert.equal(PROGRESS_COPY.next, "Next");
