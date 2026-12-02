@@ -175,8 +175,22 @@ describe("what the page must say and do", () => {
 	it("every link is to this page, this repository, or the fonts: the address can change later", () => {
 		const hrefs = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((m) => m[1]!);
 		const outside = hrefs.filter((h) => /^https?:/.test(h));
-		for (const h of outside) assert.match(h, /^https:\/\/(github\.com\/Jiven-Chana\/lockedin-companion|fonts\.googleapis\.com|fonts\.gstatic\.com)/, h);
+		// The hi-fi video survey (v4.2, while it is open): four clips from YouTube's privacy-enhanced address, and one Google Form.
+		const survey = /^https:\/\/(www\.youtube-nocookie\.com\/embed\/[\w-]{6,20}\?|docs\.google\.com\/forms\/|forms\.gle\/)/;
+		for (const h of outside) assert.match(h, new RegExp(`^https:\\/\\/(github\\.com\\/Jiven-Chana\\/lockedin-companion|fonts\\.googleapis\\.com|fonts\\.gstatic\\.com)|${survey.source}`), h);
 		for (const h of hrefs.filter((x) => !/^https?:/.test(x))) assert.ok(!h.startsWith("/"), `${h} must be relative`);
+	});
+	it("the survey section is finished before it is shown: four clips, one form, no placeholder left", () => {
+		const section = /<section class="survey" id="feedback"[\s\S]*?<\/section>/.exec(html)?.[0];
+		if (!section) return; // taken down after the survey closes
+		assert.doesNotMatch(html, /REPLACE_/, "a clip id or the form's link is still a placeholder");
+		const clips = [...section.matchAll(/<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/([\w-]{6,20})\?/g)].map((m) => m[1]);
+		assert.equal(clips.length, 4);
+		assert.equal(new Set(clips).size, 4, "four different clips");
+		assert.match(section, /<a class="btn primary big" href="https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)[^"]+" target="_blank" rel="noopener">/);
+		// Each clip says what it is to a screen reader, and the bar links to the section.
+		assert.equal((section.match(/<iframe[^>]* title="Clip \d: [^"]+"/g) ?? []).length, 4);
+		assert.match(html, /<a href="#feedback">Feedback<\/a>/);
 	});
 	it("the page asks nothing of GitHub in the visitor's browser", () => {
 		assert.doesNotMatch(read("website/site.js"), /fetch\(|XMLHttpRequest|api\.github\.com/);

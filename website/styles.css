@@ -243,11 +243,21 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 40px) 40px
 .foot span { margin-right: auto; }
 .foot :focus-visible { outline-color: var(--bar-ink); }
 
+/* feedback: the hi-fi video survey (remove with its section after the survey closes) */
+.clips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.clip { margin: 0; display: flex; flex-direction: column; gap: 14px; padding: 14px; box-shadow: 8px 8px 0 var(--edge); }
+.clip .video { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; border: 3px solid var(--edge); background: var(--sand); }
+.clip iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.clip figcaption { display: flex; align-items: center; gap: 12px; padding: 0 4px 4px; }
+.clip .part-n { flex: none; width: 40px; height: 40px; font-size: 1.2em; }
+.survey-go { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 28px; }
+.survey-go .small { max-width: 62ch; }
+
 @media (max-width: 860px) {
 	.hero, .demo, .demo.flip, .pane { grid-template-columns: minmax(0, 1fr); }
 	.slot { padding: 4px 5px; font-size: 0.7em; overflow-wrap: anywhere; }
 	.demo.flip .demo-words { order: 0; }
-	.tower, .tower.four, .grid-3, .two-grid { grid-template-columns: minmax(0, 1fr); }
+	.tower, .tower.four, .grid-3, .two-grid, .clips { grid-template-columns: minmax(0, 1fr); }
 	.bar nav { display: none; }
 	.bar-cta { margin-left: auto; }
 	.idea { width: min(190px, 100%); }
