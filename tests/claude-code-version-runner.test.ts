@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { resolveClaudeBinary } from "../src/agent/claude-code/binary.ts";
-import { readClaudeVersion } from "../src/agent/claude-code/installation.ts";
+import { CLAUDE_VERSION_TIMEOUT_MS, claudeVersionReader, readClaudeVersion } from "../src/agent/claude-code/installation.ts";
 import { createClaudeLauncher } from "../src/agent/claude-code/launch.ts";
 
 const unsupportedShebang = process.platform === "win32" || /\s/.test(process.execPath);
@@ -38,11 +38,14 @@ test("production version runner bounds stdout", { skip: unsupportedShebang }, as
 	await assert.rejects(readClaudeVersion(binary), (error: NodeJS.ErrnoException) => error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER");
 });
 
+// LockedIn (v4.2, V-124): production waits 20 s, so this runs the same reader with a 2 s wait rather than sit through it.
 test("production version runner times out and SIGKILLs an uncooperative fixture", { skip: unsupportedShebang, timeout: 10000 }, async (t) => {
 	const { binary } = fixture(t, "hang");
 	const start = Date.now();
-	await assert.rejects(readClaudeVersion(binary), (error: Error & { signal?: string }) => error.signal === "SIGKILL");
-	assert(Date.now() - start < 8500, "bounded five-second timeout");
+	await assert.rejects(claudeVersionReader(2_000)(binary), (error: Error & { signal?: string }) => error.signal === "SIGKILL");
+	const took = Date.now() - start;
+	assert(took >= 1_900 && took < 6_000, `bounded by the wait it was given (${took} ms)`);
+	assert.equal(CLAUDE_VERSION_TIMEOUT_MS, 20_000, "production's wait");
 	const pid = Number(readFileSync(`${binary}.pid`, "utf8"));
 	assert.throws(() => process.kill(pid, 0), /ESRCH/, "fixture no longer exists");
 });

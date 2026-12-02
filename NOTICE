@@ -77,4 +77,6 @@ Modifications made for LockedIn (from 14 November 2026):
   - src/agent/claude-code/installation.ts: the version check waits 20
     seconds, not 5 (CLAUDE_VERSION_TIMEOUT_MS; DECISIONS V-124). A copy of
     Claude Code that has never run is inspected by macOS before it starts,
-    and its check was being killed.
+    and its check was being killed. claudeVersionReader(ms) is the same
+    reader with the wait as a parameter, and
+    tests/claude-code-version-runner.test.ts uses it with 2 seconds.

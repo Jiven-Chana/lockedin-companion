@@ -13,13 +13,15 @@ export type ReadClaudeVersion = (binary: string) => Promise<string>;
  */
 export const CLAUDE_VERSION_TIMEOUT_MS = 20_000;
 
-/** No shell, auth-status command, model call, or credential-file inspection. */
-export const readClaudeVersion: ReadClaudeVersion = (binary) => new Promise((resolve, reject) => {
+/** No shell, auth-status command, model call, or credential-file inspection. The wait is a parameter so a test need not sit through all of it. */
+export const claudeVersionReader = (timeoutMs: number): ReadClaudeVersion => (binary) => new Promise((resolve, reject) => {
 	execFile(binary, ["--version"], {
 		cwd: tmpdir(), env: externalCliEnv(), windowsHide: true,
-		timeout: CLAUDE_VERSION_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 4_096,
+		timeout: timeoutMs, killSignal: "SIGKILL", maxBuffer: 4_096,
 	}, (error, stdout) => error ? reject(error) : resolve(stdout));
 });
+
+export const readClaudeVersion: ReadClaudeVersion = claudeVersionReader(CLAUDE_VERSION_TIMEOUT_MS);
 
 export async function inspectClaudeInstallation(
 	findBinary: () => string | null = getClaudeBinary,
