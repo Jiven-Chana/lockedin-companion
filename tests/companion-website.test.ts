@@ -191,6 +191,9 @@ describe("what the page must say and do", () => {
 		// Each clip says what it is to a screen reader, and the bar links to the section.
 		assert.equal((section.match(/<iframe[^>]* title="Clip \d: [^"]+"/g) ?? []).length, 4);
 		assert.match(html, /<a href="#feedback">Feedback<\/a>/);
+		// Survey plan v1.1 (2 Dec): the form closes itself on Friday 4 December at 09:00, and the page says the same.
+		assert.match(section, /Open until Friday 4 December, 09:00\./);
+		assert.doesNotMatch(html, /Thursday 3 December/);
 	});
 	it("the page asks nothing of GitHub in the visitor's browser", () => {
 		assert.doesNotMatch(read("website/site.js"), /fetch\(|XMLHttpRequest|api\.github\.com/);
