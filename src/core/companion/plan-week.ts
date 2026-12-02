@@ -6,7 +6,7 @@
  */
 
 import { PLAN_COPY, PLAN_RULES, SHARE_RULES, WEEK_FIT } from "./policy.ts";
-import { addDays, addMinutes, atTime, dateKey, formatHM, isoWeekday, minutesOfDay, parseHM, wakingWindow } from "./time.ts";
+import { addDays, addMinutes, atTime, dateKey, formatHM, inQuietSpan, isoWeekday, minutesOfDay, parseHM, wakingWindow } from "./time.ts";
 import type { BlockPlaced, EnergyTime, Lecture, ModuleInfo, Profile, Routine, StudyBlock } from "./types.ts";
 import { currentWeek, unitWeeks } from "./units.ts";
 
@@ -471,7 +471,7 @@ export interface PlacementInput {
 /**
  * Why a study block can't go where it was dropped, or null when it can: it
  * must not overlap a lecture or class, a routine commitment or another
- * block, must be inside the student's waking hours, and must end the same
+ * block, must not touch the student's quiet hours, and must end the same
  * day. Touching is fine: a block may start the minute a lecture ends (the
  * planner leaves a gap; a student moving it by hand needn't).
  */
@@ -492,8 +492,8 @@ export function placementProblem(input: PlacementInput): PlacementProblem | null
 		const bs = atTime(day, b.start);
 		if (overlaps(bs, addMinutes(bs, b.minutes))) return "block";
 	}
-	const awake = wakingWindow(day, input.quietHours);
-	if (start < awake.start || end > awake.end) return "quiet";
+	// Refused where it touches quiet hours, and only there (v4.2.1): hours that start after midnight leave the time before them free.
+	if (inQuietSpan(day, start, end, input.quietHours)) return "quiet";
 	return null;
 }
 

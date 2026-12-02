@@ -95,13 +95,33 @@ export function inQuietHours(now: Date, quiet: { from: string; to: string }): bo
 	return from < to ? t >= from && t < to : t >= from || t < to;
 }
 
-/** The waking window of a day: [end of morning quiet hours, start of evening quiet hours). */
+/**
+ * The waking window of a day: [end of morning quiet hours, start of evening quiet hours).
+ * Quiet hours that start after midnight (00:30 to 08:00, 02:00 to 10:00) leave the day running from their end
+ * to midnight (v4.2.1, V-128): nothing is planned inside them, and nothing is planned across midnight. The time
+ * between midnight and their start is awake too, but it is not part of the window: see `inQuietSpan`.
+ */
 export function wakingWindow(day: Date, quiet: { from: string; to: string }): { start: Date; end: Date } {
 	const from = parseHM(quiet.from);
 	const to = parseHM(quiet.to);
 	if (from > to) return { start: atTime(day, quiet.to), end: atTime(day, quiet.from) };
-	// Quiet hours inside the day (unusual): treat the whole day as waking.
+	if (from < to) return { start: atTime(day, quiet.to), end: addDays(startOfDay(day), 1) };
+	// No quiet hours (they start and end at the same minute): the whole day is waking.
 	return { start: startOfDay(day), end: addDays(startOfDay(day), 1) };
+}
+
+/**
+ * Does a stretch of one day, [start, end), touch quiet hours (v4.2.1, V-128)? Exact for both kinds: hours that
+ * wrap midnight are quiet before their end and after their start; hours that start after midnight are quiet only
+ * between the two, so 00:00 to 02:00 is free when quiet hours are 02:00 to 10:00.
+ */
+export function inQuietSpan(day: Date, start: Date, end: Date, quiet: { from: string; to: string }): boolean {
+	const from = parseHM(quiet.from);
+	const to = parseHM(quiet.to);
+	if (from === to) return false;
+	const quietFrom = atTime(day, quiet.from);
+	const quietTo = atTime(day, quiet.to);
+	return from > to ? start < quietTo || end > quietFrom : start < quietTo && end > quietFrom;
 }
 
 /** "today", "yesterday", or "on Tuesday" relative to now. */

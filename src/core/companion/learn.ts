@@ -173,15 +173,30 @@ function answerOf(m: LhMessage): QuestionAnswerData | null {
 	return d;
 }
 
-/** The tutor's mark on a written check: the first line of its reply, alone on its line (it is told to write it that way). */
-const VERDICT_RE = /^\s*[`*_]*\s*verdict:\s*(right|partly|not yet)\s*[`*_]*\s*(?:\n|$)/i;
+/**
+ * The tutor's mark on a written check: what its reply opens with. It is told to write `Verdict: partly` alone on
+ * the first line; real tutors also write it these ways (v4.2.1, V-129), and each was read as no mark at all:
+ * bold round the label only (`**Verdict:** partly`), "partly right", a full stop (`Verdict: Partly.`), and the
+ * feedback carrying on along the line after a dash, a colon, a comma or a full stop (`Verdict: partly — you got…`).
+ * It must still open the reply, and the word must still be one of the three: "Verdict: brilliant" is not a mark,
+ * and neither is "Verdict: right-angled triangles".
+ */
+/**
+ * The line as the tutor is told to write it. This reads exactly what v3.1's pattern read
+ * (/^\s*[`*_]*\s*verdict:\s*(right|partly|not yet)\s*[`*_]*\s*(?:\n|$)/i), written so that no two parts of it
+ * can take the same run of spaces: that pattern took seconds on a verdict followed by thousands of spaces (v4.2.1).
+ */
+const VERDICT_RE = /^\s*(?:[`*_]+\s*)?verdict:\s*(right|partly|not yet)(?:\s*[`*_]+(?:[^\S\n]*\n\s*|\s*$)|[^\S\n]*(?:\n|$))/i;
+/** The other ways (v4.2.1). After the word: the end of the line, or one mark of punctuation and then the feedback. A hyphen counts only with a space after it. */
+const VERDICT_LOOSE_RE = /^\s*(?:#{1,6}[ \t]*)?(?:[`*_]+\s*)?verdict[\s`*_]*:[\s`*_]*(right|partly(?:[ \t]+right)?|not[ \t]+yet)(?![A-Za-z0-9])[ \t\r`*_]*(?:(?:[—–:;,.!]|-(?=\s))(?:[`*_]+(?=\s|$))?[ \t\r]*\n?|\n|$)/i;
 
 /** Split a reply into its verdict line and the rest. The line is for the record; the student never sees it. */
 export function verdictOf(text: string): { verdict: Verdict | null; rest: string } {
-	const m = VERDICT_RE.exec(text);
+	// The line as the tutor is told to write it is read as it always was; only a reply that one misses is read the looser way.
+	const m = VERDICT_RE.exec(text) ?? VERDICT_LOOSE_RE.exec(text);
 	if (!m) return { verdict: null, rest: text };
 	const word = m[1]!.toLowerCase();
-	return { verdict: word === "not yet" ? "notyet" : (word as Verdict), rest: text.slice(m[0].length).trim() };
+	return { verdict: word.startsWith("not") ? "notyet" : word.startsWith("partly") ? "partly" : "right", rest: text.slice(m[0].length).trim() };
 }
 
 function answeredItem(id: string, tool: string, d: QuestionAnswerData, type: unknown): LearnItem {
@@ -350,6 +365,30 @@ export function learnPlan(tree: PlanTree | null | undefined, messages: readonly 
 	};
 }
 
+/**
+ * The record as the plan reads it (v4.2.1). The plan's place comes from the questions the tutor has asked, and a
+ * question LockedIn held back to ask for a mark (`markSkipped`) was never shown: left in, the idea it names would
+ * read as reached, and a plan as finished, with nothing of it seen. It is the tutor's turn just before LockedIn's
+ * line whose question was never answered, and `heldNow`, the one being held at this moment. A held question that is
+ * shown after all, because no reply to LockedIn's line was kept (`shownNow`), counts like any other, and so does one
+ * that was answered.
+ */
+function planRecord(messages: readonly LhMessage[], heldNow?: string, shownNow?: string): readonly LhMessage[] {
+	const answered = new Set<string>();
+	for (const m of messages) if (m.role === "toolResult" && answerOf(m)) answered.add(m.toolCallId);
+	const held = new Set<string>(heldNow ? [heldNow] : []);
+	let before: LhMessage | undefined;
+	for (const m of messages) {
+		if (m.role === "custom" && QUIET_MARKERS.includes(m.customType)) continue;
+		if (m.role === "user" && before?.role === "assistant" && userText(m).trim() === LEARN_SAYS.markIt) {
+			const asked = before.content.filter((b) => b.type === "toolCall" && (QUESTION_TOOLS as readonly string[]).includes(b.name));
+			if (before.id !== shownNow && asked.length && asked.every((b) => b.type === "toolCall" && !answered.has(b.id))) held.add(before.id);
+		}
+		before = m;
+	}
+	return held.size ? messages.filter((m) => !(m.role === "assistant" && held.has(m.id))) : messages;
+}
+
 /** The current idea has had a Check answered. */
 function currentChecked(tree: PlanTree, messages: readonly LhMessage[]): boolean {
 	const current = derivePlanStatusesLh(tree, messages).current;
@@ -409,6 +448,24 @@ export function unmarkedCheck(messages: readonly LhMessage[]): boolean {
 		&& messages.some((m) => m.role === "toolResult" && m.toolCallId === first.id && answerOf(m)?.kind === "explain");
 }
 
+/**
+ * The tutor has asked its next question while the written check before it is still unmarked (v4.2.1, V-130).
+ * `tutorOwesNextStep` owes nothing here, because a question was asked, so the mark was never asked for and the
+ * answer stayed unmarked for good: no feedback, and nothing in the student's record. LockedIn holds that question
+ * back and sends LEARN_SAYS.markIt; the tutor marks and asks again. Once per answer: when the line has already
+ * been sent since that answer, the question is shown.
+ */
+export function markSkipped(messages: readonly LhMessage[]): boolean {
+	const pending = pendingQuestionOf(messages as LhMessage[]);
+	if (!pending || !unmarkedCheck(messages)) return false;
+	let answered = -1;
+	for (let i = messages.length - 1; i >= 0 && answered < 0; i--) if (messages[i]!.role === "toolResult" && answerOf(messages[i]!)) answered = i;
+	// The question must come after the answer: one posed beside the check, in the same turn, is not a skipped mark.
+	const asked = messages.findIndex((m) => m.role === "assistant" && m.id === pending.messageId);
+	if (answered < 0 || asked < answered) return false;
+	return !messages.slice(answered + 1).some((m) => m.role === "user" && userText(m).trim() === LEARN_SAYS.markIt);
+}
+
 export interface LearnViewInput {
 	messages: readonly LhMessage[];
 	running: boolean;
@@ -419,6 +476,8 @@ export interface LearnViewInput {
 	now: Date;
 	/** Finished pictures, demos and look-ups the engine has not handed to the chat yet. */
 	made?: readonly LearnMade[];
+	/** The open question is held back while the tutor is asked to mark the answer before it (v4.2.1, `markSkipped`): the screen waits. */
+	holdQuestion?: boolean;
 }
 
 /** LearnHarness chat record → the Learn screen's state. Never carries an open question's answer. */
@@ -427,13 +486,17 @@ export function mapLearnView(input: LearnViewInput): SessionView {
 	const learn = session.spec.learn ?? { scope: "lecture" as const, minutes: LEARN_RULES.defaultMinutes };
 	const steps = learnSteps(messages, made);
 	const step = [...steps.at(-1)!];
-	const plan = learnPlan(tree, messages);
+	const pending = pendingQuestionOf(messages as LhMessage[]);
+	// A question held back for a mark does not move the plan. It never sends a session that is teaching back to agreeing its plan.
+	const counted = planRecord(messages, input.holdQuestion ? pending?.messageId : undefined, running || input.holdQuestion ? undefined : pending?.messageId);
+	const whole = learnPlan(tree, messages);
+	const shown = counted === messages ? whole : learnPlan(tree, counted);
+	const [plan, planMessages] = shown && shown.index > 0 ? [shown, counted] : [whole, messages];
 	const probed = hasProbeDone(messages as LhMessage[]);
 	const phase = !probed ? ("probe" as const) : plan && plan.index > 0 ? ("teach" as const) : ("plan" as const);
-	const pending = pendingQuestionOf(messages as LhMessage[]);
 	const supported = !!pending && (QUESTION_TOOLS as readonly string[]).includes(pending.tool);
 	const answered = steps.length - 1;
-	const finished = !!tree && !!plan && plan.nodes.every((n) => n.state !== "todo") && currentChecked(tree, messages);
+	const finished = !!tree && !!plan && plan.nodes.every((n) => n.state !== "todo") && currentChecked(tree, planMessages);
 	const from = session.sittingFrom ?? session.openedAt;
 	const endsAt = from ? new Date(new Date(from).getTime() + learn.minutes * 60_000) : null;
 
@@ -485,6 +548,7 @@ export function mapLearnView(input: LearnViewInput): SessionView {
 	const spoken = messages.some((m) => m.role === "assistant");
 	// While the tutor is writing, no question is open: one still on the record was set aside by what the student just said.
 	if (running) return spoken ? { ...base, status: "thinking", activity: LEARN_COPY.writing } : { ...base, status: "preparing", activity: LEARN_COPY.reading(lecture.module) };
+	if (pending && supported && input.holdQuestion) return { ...base, status: "thinking", activity: LEARN_COPY.writing };
 	if (pending && supported) {
 		const qd = questionDataFromCall(pending.toolCallId, pending.tool, pending.input);
 		const canHint = qd.kind === "quiz" && sideSegmentId(messages as LhMessage[], pending.messageId) !== null;
