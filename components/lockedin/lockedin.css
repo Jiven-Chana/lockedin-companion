@@ -126,6 +126,8 @@ body { min-height: 100vh; }
 /* One line of a block: a mark, a quiet label, then the thing itself, cut short with its full text as the tooltip. */
 .li-one-line { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 .li-one-line > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A line that says more than a name and a date (v4.2: "Next · 3 more ideas to go") goes onto two lines before its name is cut short. */
+.li-one-line.wraps { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
 .li-grow { flex: 1 1 0; }
 /* A panel at the side of the page, for a long list the page only summarises. */
 .li-side-back { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end; background: color-mix(in srgb, var(--li-edge) 45%, transparent); animation: li-fade-in var(--li-m-page) ease-out; }
@@ -578,9 +580,21 @@ button.li-idea:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 va
 .li-bar > span { display: block; height: 100%; background: var(--li-mint); min-width: 0; transition: width var(--li-m-medium, 240ms) ease; }
 .li-attention { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 18px; }
 .li-attention > span { flex: 1 1 220px; }
-.li-milestones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; }
-.li-milestone { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 16px; border: 2px dashed var(--li-quiet); color: var(--li-quiet); }
-.li-milestone[data-earned="true"] { border: var(--li-edge-w) solid var(--li-edge); background: var(--li-paper); color: var(--li-ink); }
+/* The milestone route (v4.2, V-120): mint where a stop is reached, a ring on the next one, quiet outlines ahead. The same marks as the tick boxes, joined by a line.
+   The line and the ring are in the text colour, not the edge colour, which is nearly black in the dark look. */
+.li-path { display: flex; align-items: center; }
+.li-path > i { flex: none; width: 16px; height: 16px; border-radius: 5px; border: 2px solid var(--li-edge); background: var(--li-mint); }
+.li-path > i[data-state="next"] { width: 22px; height: 22px; border-radius: 7px; border: 3px solid var(--li-ink); background: var(--li-card); }
+.li-path > i[data-state="ahead"] { border: 2px dashed var(--li-quiet); background: transparent; }
+.li-path > span { flex: 1 1 4px; min-width: 3px; border-top: 3px solid var(--li-ink); }
+.li-path > span[data-state="next"], .li-path > span[data-state="ahead"] { border-top: 2px dashed var(--li-quiet); }
+.li-path-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.li-path-list > li { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding-bottom: 16px; }
+.li-path-list > li[data-state="ahead"] { color: var(--li-quiet); }
+.li-path-list > li::before { content: ""; position: absolute; left: 14px; top: 32px; bottom: 2px; border-left: 2px dashed var(--li-quiet); }
+.li-path-list > li:has(+ li[data-state="earned"])::before { left: 13px; border-left: 3px solid var(--li-ink); }
+.li-path-list > li:last-child::before { display: none; }
+.li-path-list .li-tickbox { margin: 0; }
 .li-tickbox { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; border: 2px dashed currentColor; margin-bottom: 4px; }
 .li-tickbox[data-on="true"] { border: var(--li-edge-w) solid var(--li-on); background: var(--li-mint); color: var(--li-on); }
 .li-tickbox.small { width: 26px; height: 26px; border-radius: 8px; margin: 0; flex: none; }

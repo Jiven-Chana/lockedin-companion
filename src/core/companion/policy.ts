@@ -176,7 +176,14 @@ export const PROGRESS_COPY = {
 	latest: "Latest",
 	next: "Next",
 	allEarned: "Every milestone earned.",
-	seeAll: (n: number) => `See all ${n}`,
+	/**
+	 * The milestone path (v4.2, V-120): the same milestones as stops along a route. It says what is next and how
+	 * far, never what is missing. No points, levels or streaks, and nothing can be lost (T20, R-6, V-35).
+	 */
+	wholePath: "See the whole path",
+	toGo: (n: number) => (n === 1 ? "1 more idea to go" : `${n} more ideas to go`),
+	pathLabel: (earned: number, total: number, next: string | null) => `Milestones: ${earned} of ${total} reached.${next ? ` Next: ${next}.` : ""}`,
+	pathStop: { earned: "Reached", next: "Next", ahead: "Ahead" },
 	toRevisit: "To revisit",
 	seeIdeas: "See them",
 	closePanel: "Close",

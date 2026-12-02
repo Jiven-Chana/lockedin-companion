@@ -19,8 +19,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { GAP_COPY, MILESTONE_GROUPS, PROGRESS_COPY, milestoneSummary, type ScoreRange } from "@/src/core";
+import { Fragment, useState } from "react";
+import { GAP_COPY, MILESTONE_GROUPS, PROGRESS_COPY, milestonePath, milestoneSummary, type ScoreRange } from "@/src/core";
 import { lockedIn, type ProgressAttention, type ProgressData, type ProgressPoint } from "../api";
 import { GapsByIdea } from "../gaps";
 import { useData } from "../hooks";
@@ -125,6 +125,8 @@ export function ProgressScreen() {
 	const rangeWord = range === "week" ? "this week" : range === "month" ? "the last 30 days" : "this term";
 
 	const ms = milestoneSummary(p.milestones);
+	// The same milestones as stops along one route (v4.2, V-120): reached first, then the next one, then the rest.
+	const path = milestonePath(p.milestones);
 	const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 	const gapModules = [...(gaps.data?.modules ?? [])].sort((a, b) => Number(b.code === first) - Number(a.code === first));
 	const act = (a: ProgressAttention, main: boolean) => a.action.session
@@ -226,12 +228,14 @@ export function ProgressScreen() {
 
 				<section className="li-card li-stack" aria-labelledby="ms" style={{ gap: 10 }}>
 					<span className="li-row" style={{ flexWrap: "nowrap", justifyContent: "space-between", alignItems: "baseline" }}><h2 id="ms" className="li-h2">{PROGRESS_COPY.milestones}</h2><b className="li-h2">{PROGRESS_COPY.earned(ms.earned, ms.total)}</b></span>
-					{/* Blocks you can count: one per milestone, mint when it is earned. */}
-					<span className="li-count" aria-hidden="true">{p.milestones.map((m) => <i key={m.id} data-on={String(!!m.earnedAt)} />)}</span>
+					{/* A route of stops (v4.2, V-120; H03 asked for "locations on a map"): mint where one is reached, a ring on the next, quiet outlines ahead. Nothing on it can be lost. */}
+					<span className="li-path" role="img" aria-label={PROGRESS_COPY.pathLabel(ms.earned, ms.total, ms.next?.title ?? null)}>
+						{path.map((s, i) => <Fragment key={s.milestone.id}>{i > 0 ? <span data-state={s.state} /> : null}<i data-state={s.state} /></Fragment>)}
+					</span>
 					{ms.latest ? <span className="li-one-line"><span className="li-tickbox small" data-on="true" aria-hidden="true"><Icon.check /></span><span className="li-small li-muted">{PROGRESS_COPY.latest} · {day(ms.latest.earnedAt!)}</span><b title={ms.latest.title}>{ms.latest.title}</b></span> : null}
-					{ms.next ? <span className="li-one-line"><span className="li-tickbox small" aria-hidden="true" /><span className="li-small li-muted">{PROGRESS_COPY.next}</span><b title={`${ms.next.title}: ${ms.next.how}`}>{ms.next.title}</b></span> : <span className="li-muted">{PROGRESS_COPY.allEarned}</span>}
+					{ms.next ? <span className={ms.next.toGo ? "li-one-line wraps" : "li-one-line"}><span className="li-tickbox small" aria-hidden="true" /><span className="li-small li-muted">{PROGRESS_COPY.next}{/* How far it is, where it is a count (INT-02-c: progress should point at what comes next). On this line, as the date is on the one above, so the block is no taller. */}{ms.next.toGo ? ` · ${PROGRESS_COPY.toGo(ms.next.toGo)}` : ""}</span><b title={`${ms.next.title}: ${ms.next.how}`}>{ms.next.title}</b></span> : <span className="li-muted">{PROGRESS_COPY.allEarned}</span>}
 					<span className="li-grow" />
-					<button type="button" className="li-btn" style={{ alignSelf: "flex-start" }} onClick={() => setPanel("milestones")}>{PROGRESS_COPY.seeAll(ms.total)}<Icon.arrow /></button>
+					<button type="button" className="li-btn" style={{ alignSelf: "flex-start" }} onClick={() => setPanel("milestones")}>{PROGRESS_COPY.wholePath}<Icon.arrow /></button>
 				</section>
 
 				<section className="li-card li-stack" aria-labelledby="rv" style={{ gap: 10 }}>
@@ -257,20 +261,22 @@ export function ProgressScreen() {
 			{/* All the milestones: earned from real history, dated, and kept (V-35). */}
 			{panel === "milestones" ? (
 				<SidePanel title={`${PROGRESS_COPY.milestones} · ${PROGRESS_COPY.earned(ms.earned, ms.total)}`} onClose={() => setPanel(null)}>
-					{(Object.keys(MILESTONE_GROUPS) as (keyof typeof MILESTONE_GROUPS)[]).map((g) => (
-						<div key={g} className="li-stack" style={{ gap: 8 }}>
-							<b>{MILESTONE_GROUPS[g]}</b>
-							<div className="li-milestones">
-								{p.milestones.filter((m) => m.group === g).map((m) => (
-									<div key={m.id} className="li-milestone" data-earned={m.earnedAt ? "true" : "false"}>
-										<span className="li-tickbox" data-on={m.earnedAt ? "true" : undefined} aria-hidden="true">{m.earnedAt ? <Icon.check /> : null}</span>
-										<b>{m.title}</b>
-										<span className="li-small">{m.earnedAt ? day(m.earnedAt) : m.how}</span>
-									</div>
-								))}
-							</div>
-						</div>
-					))}
+					{/* The whole path, top to bottom, in the same order as the block's (v4.2, V-120). Each stop keeps its group as a tag. */}
+					<ol className="li-path-list">
+						{path.map((s) => (
+							<li key={s.milestone.id} data-state={s.state}>
+								<span className="li-tickbox" data-on={s.state === "earned" ? "true" : undefined} aria-hidden="true">{s.state === "earned" ? <Icon.check /> : null}</span>
+								<span className="li-stack" style={{ gap: 3 }}>
+									<b><span className="li-sr">{PROGRESS_COPY.pathStop[s.state]}: </span>{s.milestone.title}</b>
+									<span className="li-small">{s.milestone.earnedAt ? day(s.milestone.earnedAt) : s.milestone.how}{s.milestone.toGo ? ` ${PROGRESS_COPY.toGo(s.milestone.toGo)}.` : ""}</span>
+									<span className="li-row li-small" style={{ gap: 6 }}>
+										<span className="li-chip">{MILESTONE_GROUPS[s.milestone.group]}</span>
+										{s.state === "next" ? <span className="li-chip" aria-hidden="true">{PROGRESS_COPY.pathStop.next}</span> : null}
+									</span>
+								</span>
+							</li>
+						))}
+					</ol>
 				</SidePanel>
 			) : null}
 			{/* Gaps by idea (V-39): module, then idea, then the questions missed. */}

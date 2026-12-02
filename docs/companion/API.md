@@ -232,7 +232,7 @@ Facilitator: `POST /demo/phone { action: "answer" \| "handover" \| "done", corre
 - `ideas`: `{ [key]: { title, unit, module } }` for every idea the history mentions. A key is `lectureId#nodeId`.
 - `modules`: `{ code, name, hasMaterial, lastActivity, shares: { week, month, term } }[]`, each share `{ points, minutes }`.
 - `attention`: `{ kind: "module" \| "fading" \| "material", module, text, action: { label, session?, href? } }[]`. The module done least in the last 14 days, ideas that are fading, and modules with no material, each with one action. Empty when nothing needs attention.
-- `milestones`: all fifteen, `{ id, group: "learning" \| "discipline" \| "rounded", title, how, earnedAt }[]`. A milestone is kept once earned: the first time it is seen it is saved to `milestones.json` and logged as `milestone_earned`.
+- `milestones`: all fifteen, `{ id, group: "learning" \| "discipline" \| "rounded", title, how, earnedAt, toGo? }[]`. `toGo` (v4.2, V-120) is how many more ideas "10, 25 or 50 ideas secured" needs while it is not yet earned; the screen draws the list as a path (`milestonePath`). A milestone is kept once earned: the first time it is seen it is saved to `milestones.json` and logged as `milestone_earned`.
 - `week`: `{ sessions, questionsAnswered, readyToRevisit }`, kept for Today. `welcomeBack`: `{ text, spec, daysAway } \| null`.
 
 The list of lectures by week (`roadmap`) is no longer part of this response (V-38): the Library shows it.

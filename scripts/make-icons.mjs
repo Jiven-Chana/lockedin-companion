@@ -24,6 +24,20 @@ const svg = readFileSync(path.join(root, "build", "icon-flat.svg"), "utf8");
 
 const render = (size) => new Resvg(svg, { fitTo: { mode: "width", value: size } }).render(size, size).asPng();
 
+// ---- relay/web: the phone app's icon (v4.2, DECISIONS V-126) -------------
+// The same three blocks on the ink, with the square filling the picture as a
+// phone's home screen and a browser tab expect. The drawing rule is
+// src/core/companion/phone-icon.ts, which tests/companion-milestone-path.test.ts
+// holds the committed file to.
+const { phoneIconSvg } = await import("../src/core/companion/phone-icon.ts");
+const phoneSvg = phoneIconSvg(svg);
+writeFileSync(path.join(root, "relay", "web", "icon.svg"), phoneSvg);
+// The laptop app's own tab icon, when it is opened in a browser: the same picture (it was an older padlock mark).
+writeFileSync(path.join(root, "app", "(lockedin)", "icon.svg"), phoneSvg);
+const phonePng = new Resvg(phoneSvg, { fitTo: { mode: "width", value: 192 } }).render().asPng();
+writeFileSync(path.join(root, "relay", "web", "icon-192.png"), phonePng);
+console.log(`relay/web/icon.svg and icon-192.png — ${(phonePng.length / 1024).toFixed(1)} KB`);
+
 // ---- build/icon.ico: ICONDIR + PNG entries ------------------------------
 const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
 const pngs = ICO_SIZES.map(render);
