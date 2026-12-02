@@ -28,6 +28,30 @@ const nudge = (over: Record<string, unknown> = {}) => ({
 /** A stand-in for the maths library the phone app loads (v2.3): it wraps what it is given, and refuses "\bad". */
 const fakeKatex = { renderToString: (tex: string, o: { displayMode: boolean }) => { if (tex.includes("\\bad")) throw new Error("can't draw"); return `<span class="katex" data-display="${o.displayMode}">${tex}</span>`; } };
 
+/**
+ * The phone's clock in these tests (v4.2). It is the real clock, except close to midnight: several tests need "ten
+ * minutes ago" to be today and "in a few seconds" to be today too, and between 23:55 and 00:15 one of them is not.
+ * CI failed on exactly that at 00:01 on 2 Dec 2026. There the phone's clock is moved on to 00:15.
+ * LI_TEST_PHONE_NOW (an ISO time) stands the phone at another moment, to try a time of day by hand.
+ */
+const PHONE_SHIFT_MS = (() => {
+	const base = process.env.LI_TEST_PHONE_NOW ? new Date(process.env.LI_TEST_PHONE_NOW).getTime() - Date.now() : 0;
+	const d = new Date(Date.now() + base);
+	const minute = d.getHours() * 60 + d.getMinutes();
+	const toQuarterPast = minute >= 23 * 60 + 55 ? 24 * 60 - minute + 15 : minute < 15 ? 15 - minute : 0;
+	return base + toQuarterPast * 60_000;
+})();
+const phoneNow = () => Date.now() + PHONE_SHIFT_MS;
+class PhoneDate extends Date {
+	constructor(...args: unknown[]) {
+		if (args.length === 0) super(phoneNow());
+		else super(...(args as [number]));
+	}
+	static override now() {
+		return phoneNow();
+	}
+}
+
 async function open(opts: { nudges?: unknown[]; blocks?: unknown[]; week?: unknown; open?: string; local?: Record<string, unknown>; katex?: boolean; practise?: unknown[] } = {}) {
 	const { document, Event: DomEvent } = parseHTML(fs.readFileSync(path.join(WEB, "index.html"), "utf-8"));
 	const local = new Map<string, string>(Object.entries({ pushOn: true, ...(opts.local ?? {}) }).map(([k, v]) => [k, JSON.stringify(v)]));
@@ -46,7 +70,7 @@ async function open(opts: { nudges?: unknown[]; blocks?: unknown[]; week?: unkno
 			return new Response(JSON.stringify(url.endsWith("/schedule") ? { nudges: opts.nudges ?? [nudge()], blocks: opts.blocks ?? [], ...(opts.week ? { week: opts.week } : {}), ...(opts.practise ? { practise: opts.practise } : {}) } : {}), { status: 200 });
 		},
 		Notification: { permission: "granted", requestPermission: async () => "granted" },
-		crypto, Response, URLSearchParams, Date, JSON, console, setTimeout, atob, alert: () => {}, confirm: () => true,
+		crypto, Response, URLSearchParams, Date: PhoneDate, JSON, console, setTimeout, atob, alert: () => {}, confirm: () => true,
 		...(opts.katex ? { katex: fakeKatex } : {}),
 	});
 	vm.runInContext(fs.readFileSync(path.join(WEB, "app.js"), "utf-8"), context);
@@ -264,7 +288,7 @@ describe("the notification itself (v2.2: the lead line and the question, nothing
 			},
 			caches: { open: async () => ({ match: async (k: string) => (kv.has(k) ? new Response(kv.get(k)!) : undefined), put: async (k: string, r: Response) => void kv.set(k, await r.text()), delete: async () => true, addAll: async () => {} }), keys: async () => [], delete: async () => true, match: async () => undefined },
 			fetch: async () => new Response(JSON.stringify({ nudges }), { status: 200 }),
-			Response, Date, JSON, console, URL, encodeURIComponent,
+			Response, Date: PhoneDate, JSON, console, URL, encodeURIComponent,
 		});
 		vm.runInContext(fs.readFileSync(path.join(WEB, "sw.js"), "utf-8"), context);
 		let done: Promise<unknown> = Promise.resolve();
@@ -283,8 +307,8 @@ describe("the notification itself (v2.2: the lead line and the question, nothing
 });
 
 describe("the study block on the phone (v2.1 part B; lo-fi task 2, version B, without focus)", () => {
-	// A block that started ten minutes ago today, on this phone's clock.
-	const started = new Date(Date.now() - 10 * 60_000);
+	// A block that started ten minutes ago today, on this phone's clock (which is never in the first ten minutes of a day).
+	const started = new Date(phoneNow() - 10 * 60_000);
 	const pad = (n: number) => String(n).padStart(2, "0");
 	const date = `${started.getFullYear()}-${pad(started.getMonth() + 1)}-${pad(started.getDate())}`;
 	const start = `${pad(started.getHours())}:${pad(started.getMinutes())}`;
@@ -499,7 +523,7 @@ describe("the study block on the phone (v2.1 part B; lo-fi task 2, version B, wi
 describe("your week on the phone (v2.1 part C; lo-fi task 3)", () => {
 	// Dates from tomorrow on, on this phone's clock, so nothing here is in the past.
 	const pad = (n: number) => String(n).padStart(2, "0");
-	const day = (plus: number) => { const d = new Date(Date.now() + plus * 86_400_000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+	const day = (plus: number) => { const d = new Date(phoneNow() + plus * 86_400_000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 	const short = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short" });
 	const [d1, d2, d3] = [day(1), day(2), day(3)];
 	const blocks = () => [
@@ -712,7 +736,7 @@ describe("maths on the phone (v2.3 part C)", () => {
 
 	it("questions on the move are drawn the same way", async () => {
 		const pad = (n: number) => String(n).padStart(2, "0");
-		const now = new Date(Date.now() - 60_000);
+		const now = new Date(phoneNow() - 60_000);
 		const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 		const block = { id: "b", date, start: `${pad(now.getHours())}:${pad(now.getMinutes())}`, minutes: 50, status: "accepted", focus: null, goal: "5 questions, about 10 min", firstStep: null, onLaptop: null, why: null, moves: [], round: [mq({ stem: "Is $p < 0.05$ significant?" })] };
 		const p = await open({ nudges: [], blocks: [block], week: { lectures: [], free: [], nudgesPerDay: 1, blockMinutes: 50 }, katex: true });
