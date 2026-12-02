@@ -491,6 +491,14 @@ describe("a question held back for the mark does not move the plan (v4.2.1, V-13
 		const msgs = [...moved(), newUserMessage(LEARN_SAYS.markIt), assistant([text("Verdict: right\nYes.")], "stop")];
 		assert.equal(states(on(msgs)), "best-response:current nash:todo mixed:todo");
 	});
+	it("no reply to LockedIn's line was kept (the app was closed): the question is shown, and counts while it is", () => {
+		// Run with the real tutor on 2 Dec: answered in this state, the record was accepted and the answer marked.
+		const msgs = [...moved(), newUserMessage(LEARN_SAYS.markIt)];
+		assert.equal(viewOf(msgs).status, "question");
+		assert.equal(states(on(msgs)), "best-response:done nash:current mixed:todo");
+		// While the reply is still being written it is not shown, and does not count.
+		assert.equal(states(mapLearnView({ messages: msgs, running: true, session: learnSession(), lecture: { id: "gt-w2-nash", title: "Nash equilibrium", module: "GT" }, tree, now: new Date("2026-12-02T10:10:00.000Z") }).learn!), "best-response:current nash:todo mixed:todo");
+	});
 	it("a held question that was shown after all, and answered, counts", () => {
 		const msgs = [...moved(), newUserMessage(LEARN_SAYS.markIt), wrote("e2")];
 		assert.equal(states(on(msgs)), "best-response:done nash:current mixed:todo");

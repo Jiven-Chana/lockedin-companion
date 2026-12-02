@@ -369,10 +369,11 @@ export function learnPlan(tree: PlanTree | null | undefined, messages: readonly 
  * The record as the plan reads it (v4.2.1). The plan's place comes from the questions the tutor has asked, and a
  * question LockedIn held back to ask for a mark (`markSkipped`) was never shown: left in, the idea it names would
  * read as reached, and a plan as finished, with nothing of it seen. It is the tutor's turn just before LockedIn's
- * line whose question was never answered, and `heldNow`, the one being held at this moment. A held question that was
- * shown after all (the tutor did not reply) and answered counts like any other.
+ * line whose question was never answered, and `heldNow`, the one being held at this moment. A held question that is
+ * shown after all, because no reply to LockedIn's line was kept (`shownNow`), counts like any other, and so does one
+ * that was answered.
  */
-function planRecord(messages: readonly LhMessage[], heldNow?: string): readonly LhMessage[] {
+function planRecord(messages: readonly LhMessage[], heldNow?: string, shownNow?: string): readonly LhMessage[] {
 	const answered = new Set<string>();
 	for (const m of messages) if (m.role === "toolResult" && answerOf(m)) answered.add(m.toolCallId);
 	const held = new Set<string>(heldNow ? [heldNow] : []);
@@ -381,7 +382,7 @@ function planRecord(messages: readonly LhMessage[], heldNow?: string): readonly 
 		if (m.role === "custom" && QUIET_MARKERS.includes(m.customType)) continue;
 		if (m.role === "user" && before?.role === "assistant" && userText(m).trim() === LEARN_SAYS.markIt) {
 			const asked = before.content.filter((b) => b.type === "toolCall" && (QUESTION_TOOLS as readonly string[]).includes(b.name));
-			if (asked.length && asked.every((b) => b.type === "toolCall" && !answered.has(b.id))) held.add(before.id);
+			if (before.id !== shownNow && asked.length && asked.every((b) => b.type === "toolCall" && !answered.has(b.id))) held.add(before.id);
 		}
 		before = m;
 	}
@@ -487,7 +488,7 @@ export function mapLearnView(input: LearnViewInput): SessionView {
 	const step = [...steps.at(-1)!];
 	const pending = pendingQuestionOf(messages as LhMessage[]);
 	// A question held back for a mark does not move the plan. It never sends a session that is teaching back to agreeing its plan.
-	const counted = planRecord(messages, input.holdQuestion ? pending?.messageId : undefined);
+	const counted = planRecord(messages, input.holdQuestion ? pending?.messageId : undefined, running || input.holdQuestion ? undefined : pending?.messageId);
 	const whole = learnPlan(tree, messages);
 	const shown = counted === messages ? whole : learnPlan(tree, counted);
 	const [plan, planMessages] = shown && shown.index > 0 ? [shown, counted] : [whole, messages];
