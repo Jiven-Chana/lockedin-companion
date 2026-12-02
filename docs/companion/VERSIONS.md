@@ -776,6 +776,8 @@ Jiven, 2 Dec: "These are tiny bug fixes so we can do a v4.2.1 release since its 
 ### How it was built
 Each fix started with a table-driven test that failed (`tests/companion-v421.test.ts`, 168 cases, and one in `tests/companion-lh-integration.test.ts` with the engine's own turn loop). 2,169 companion tests pass (2,000 before). Removing each of the nine pieces of the first fixes in turn fails between 1 and 21 tests; each test for what the review found was seen to fail before its fix. No engine file is edited, and the HTTP surface is unchanged.
 
+Pull requests into `main`, each with CI green and squash-merged: #47 (the survey's closing time), #49 (the five fixes, what the review found, and these notes), #50 (the version). #48 (the website's "See the source" button) waits for Jiven's look.
+
 ### What an independent review found, and what was done
 A reviewer that had not written the code read the branch before the pull request. Fixed and tested: the looser verdict pattern took the feedback's own opening mark ("\*\*What you got:\*\*" lost two stars); a question held back still moved the plan, so a two-idea plan could read as finished with the second idea never shown; the last check of a plan was never asked for its mark; the last slide reference was still slow; underscores round the verdict word were not read. Recorded and not changed: the list under "Not checked, and what is not changed". The full table is in [`v4.2.1-notes.md`](v4.2.1-notes.md), section 5.
 
@@ -793,6 +795,11 @@ A reviewer that had not written the code read the branch before the pull request
   - the fault, made by removing the tutor's mark turn from a real record so the answer was followed by its next question: LockedIn held the question, sent its line, and the tutor marked the answer, both times. The plan stayed on the first idea while it did, then "Carry on" brought the same question back and the plan moved to the second;
   - the record left when the app is closed while the mark is written (the held question answered after LockedIn's line): accepted, and the answer marked.
 - **CI's checks** (`companion:check`, typecheck, lint, the full suite) on the branch.
+- **The packaged app** (`4.2.1-rc.1`, built on Jiven's Mac from the code `main` holds after #50, ad-hoc signed, signature verifies, `com.lockedin.companion`), run with its own data folder holding a copy of data last used by 4.2.0's release candidate, and driven through its own window:
+  - the profile opened, with its six modules and 117 lectures, connected through Claude Code; Today, Week, Progress, Library and Me opened with no sideways scroll, and Me reads 4.2.1;
+  - with quiet hours set to 02:00 to 10:00, a block moved by hand to 04:00 was refused ("That's in your quiet hours."), which v4.2.0 allowed; Autofill, on a week already holding ten blocks, added one at 17:30 and none inside quiet hours; the usual hours were put back;
+  - twelve files chosen at the start of a Learn session: five attached, five uploads, "A session takes up to 5 files. 7 were not added.";
+  - no error in the page, and none in the app's log before it was closed.
 
 ### Not checked, and what is not changed
 - **The score pays more for wrong-then-right** (40) than right first time (35). Not changed: a line for the deck ([`v4.2.1-notes.md`](v4.2.1-notes.md), section 4).
@@ -804,3 +811,5 @@ A reviewer that had not written the code read the branch before the pull request
 - "Verdict: partly (…)" and "Verdict: right ✅" are not read as marks; LockedIn then asks for the mark.
 - The Week grid does not draw the time between midnight and the start of after-midnight quiet hours, so a block cannot be dragged there. A nudge can read "you're free until 00:00". Both so in v4.2.0.
 - The local full suite on this Mac ends with engine tests timing out when it is busy (they pass alone, and in CI).
+- **In the release candidate**, Learn was not run with a tutor, and Autofill was seen only on a week that was already full, so a first block at the end of quiet hours was seen in Chrome on the test server and not in the packaged app.
+- **Not released yet.** The tag, the published release and the installers for the other three systems wait for Jiven's word, after he has tried the release candidate.
