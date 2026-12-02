@@ -434,6 +434,10 @@ export interface Profile {
 		defaultMode: SessionMode;
 		/** N-3's evening slot ("19:00"). */
 		eveningTime: string;
+		/** A real notification on this laptop (v4.2, V-125). Absent in older profiles: off. Kept here, not in the browser, so the desktop app remembers it. */
+		laptopNotify?: boolean;
+		/** Today's starter cards the student dismissed (v4.2, V-125): "slides", "plan", "phone". */
+		dismissedCards?: ("slides" | "plan" | "phone")[];
 	};
 	/** `motion` replaced the v0.0 `reduceMotion` boolean (F-118); `migrateAppearance` reads old profiles. */
 	appearance: { theme: string; accent: string; textSize: string; lineSpacing: string; motion: MotionChoice };

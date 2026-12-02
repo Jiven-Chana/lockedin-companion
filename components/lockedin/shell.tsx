@@ -10,8 +10,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { laptopNotifies } from "@/src/core";
 import { lockedIn, type Banner } from "./api";
-import { fmtTime, useLocalFlag, usePoll } from "./hooks";
+import { fmtTime, usePoll } from "./hooks";
+import { notifyPermissionNow, useLaptopNotify } from "./notify";
 import { Icon, Logo } from "./icons";
 import { useLockedIn } from "./root";
 
@@ -29,7 +31,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
 	const { now, demo } = useLockedIn();
 	const [banner, setBanner] = useState<Banner>(null);
 	const [hidden, setHidden] = useState<string | null>(null);
-	const [notify] = useLocalFlag("li-notify");
+	// "On this laptop" (v4.2, V-125): from the profile, and known here the moment it is changed in Me.
+	const notify = useLaptopNotify().pref;
 	const notified = useRef(new Set<string>());
 
 	const phonePaired = useRef(false);
@@ -38,7 +41,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 			const t = await lockedIn.tick();
 			setBanner(t.nudge);
 			// With a phone paired, the phone gets the OS notification; the laptop shows the card only (§5.2 item 5).
-			if (t.nudge && notify && !phonePaired.current && !notified.current.has(t.nudge.id) && typeof Notification !== "undefined" && Notification.permission === "granted") {
+			if (t.nudge && !notified.current.has(t.nudge.id) && laptopNotifies({ pref: notify, permission: notifyPermissionNow(), phonePaired: phonePaired.current })) {
 				notified.current.add(t.nudge.id);
 				const n = new Notification(t.nudge.title ?? "LockedIn", { body: t.nudge.text, tag: t.nudge.id });
 				n.onclick = () => {
