@@ -26,6 +26,7 @@ Each version records what it ships, how it works, what is missing, and the evide
 | **v3.2** | 28 Nov 2026 | branch `feat/v3.2`, tag `lockedin-v3.2` once merged | Pictures that build up: an explainer or a tutor's diagram arrives a step at a time in the Blocks look, with one block to guess first; chosen from four working designs | "Change it and see" and "Two cases compared"; old explainers stay still pictures |
 | **v4.0** | 29 Nov 2026 | tag `v4.0.0`, [release](https://github.com/Jiven-Chana/lockedin-companion/releases/tag/v4.0.0), [website](https://jiven-chana.github.io/lockedin-companion/); plan: [`v4.0-plan.md`](v4.0-plan.md) | The app students download: four faults on a fresh install fixed; a desktop app for macOS (Apple Silicon and Intel), Windows and Linux, unsigned; the relay's address and dictation built in; a release pipeline with updates; a download website on GitHub Pages | Signing (a Mac warning on first open, and Macs update by hand); the relay on a team account |
 | **v4.1** | 30 Nov 2026 | tag `v4.1.0`, [release](https://github.com/Jiven-Chana/lockedin-companion/releases/tag/v4.1.0); PRs #34 and #35; plan: [`v4.1-plan.md`](v4.1-plan.md), [`DECISIONS.md`](DECISIONS.md) V-114 to V-119 | Pictures in Learn that show: the tutor draws a build-up picture with a block to predict for each idea that has parts; a picture asked for mid-question is shown in the lesson; plotted pictures take the student's look; the map's side panel shows a picture whole with no guess; a Learn session costs less; a student can connect through their own Claude Code | Points 3 and 5 to 14 of [`v4.1-notes.md`](v4.1-notes.md); Windows, Linux and Intel Mac installers never run by a person |
+| **v4.2** | 2 Dec 2026 | tag `v4.2.0` once Jiven has tried the release candidate; PRs #38 to #44; plan: [`v4.2-plan.md`](v4.2-plan.md), [`v4.2-research.md`](v4.2-research.md), [`DECISIONS.md`](DECISIONS.md) V-120 to V-127 | The hi-fi feedback release, the last before submission: laptop notifications that work and stay on; one "Plan my week" and an "Autofill my week" that says what it did; a block card that closes and a Remove with Undo; numbered steps for the timetable link; milestones drawn as a path; a Claude Code check that is not called "too old" when it failed; the phone app's icon is LockedIn's | A notification banner seen by a person, Windows, Linux and Intel Mac, a phone's Home Screen icon: see "Not checked" below |
 
 ---
 
@@ -685,3 +686,57 @@ Built on Jiven's Mac as `4.1.0-rc.1` and run with its own data folder (a copy of
 ### Not checked for the release
 - "Restart to update" pressed in an installed copy (the swap was done by quitting). Jiven's own installed 4.0.0, which checks next when it starts or about 13:05 on 30 Nov.
 - The Intel Mac, Windows and Linux installers and their updates: built and verified as files, never run by a person.
+
+## v4.2: the hi-fi feedback release (2 Dec 2026)
+
+Jiven, 1 Dec: "We are working on the v4.2 release now. This bundles in any of the hifi user feedback we have gotten … We need this to be tight, focused and very carefully reviewed, tested locally from as many angles we can think of. After this release thats it, this is going to submission stage." The plan, with what was found for each of his points, is [`v4.2-plan.md`](v4.2-plan.md).
+
+### What it does
+- **Notifications on the laptop work, and stay on** (V-125). The desktop shell was telling LockedIn's own page that notifications were denied: they were not among the permissions it allows, and its check compared the page's address (given with a trailing slash) with its own (without one). "On this laptop" and Today's dismissed cards were also kept in the browser's storage, which the desktop app loses at every start because it opens on a new port. Both are now in the profile. Switching on sends one notification, so the system asks its own question at that moment; the app cannot read the answer, so a line says where to turn LockedIn on if nothing appeared. A nudge is announced once, when it is first seen. With a phone paired the phone still has the notification (V-44), asked afresh each time.
+- **Week: one "Plan my week", and "Autofill my week"** (V-121). "Plan my week" opens the conversation. The instant planner keeps its rules, is called Autofill, and after every press says what it did with the one next step beside it. The planner reports what stopped it short of the target, and each is said as what it is: free time ("Only 1 h 40 of free time is left this week…", "No free time left this week."), LockedIn's cap of two blocks a day, or its cap of ten a week. "Autofill next week" is offered when it would help, so not for the weekly cap.
+- **A block's card closes, and Remove has an Undo** (V-122). Close, Escape, or a click anywhere outside it; the same block again still closes it. The control that removes a block says "Remove", and "Undo" puts the block back as it was (`POST /blocks/:id/restore`).
+- **"Where do I find my link?"** (V-123) is eight numbered steps for myUoB in Jiven's words, shown open, naming the button as it is on the screen ("Connect calendar").
+- **Milestones are drawn as a path** (V-120): the fifteen milestones as stops along one route, the ones reached first, then the next one with what earns it (and how many more ideas, where it is a count), then the rest. The side panel is the whole path. How a milestone is earned, that it is kept, and that nothing can be lost are unchanged; no points, levels, streaks, avatar, animation or sound. The evidence, for and against, is [`v4.2-research.md`](v4.2-research.md): one hi-fi tester of three asked for it, and nobody has yet seen the path.
+- **A Claude Code check that fails is not called "too old"** (V-124). "Too old" is said only when a version was read and is older than needed, and names both. A failed check says "LockedIn couldn't check Claude Code on this computer. Press Check again." The engine's check waits 20 seconds, not 5.
+- **The phone app's icon is LockedIn's** (V-126): the three blocks on ink, from the desktop's one drawing. The laptop app's tab icon, when it is opened in a browser, was an older padlock mark and is the same picture now.
+
+### How it was built
+Six pull requests into `main`, each with CI green and squash-merged: #38 (the plan and the research note), #39 (Claude Code's check), #41 (notifications), #42 (Week and the link steps), #43 (the path and the icon), #44 (the version). #40 fixed a fault found on `main` on the way: the phone's study-block tests failed in the ten minutes after midnight, because they stood a block "ten minutes ago today" on the real clock. CI hit it at 00:01 on 2 Dec.
+
+Each behaviour change started with a table-driven test. 1,999 companion tests pass on the whole (1,868 before v4.2).
+
+### What an independent review found, and what was done
+Before the pull requests were merged, the three unmerged branches were read by a reviewer that had not written them. It found, and each was fixed and tested before merging:
+- Autofill said "only N of free time is left" when the cap of ten a week had stopped it (with 25 or 40-minute blocks), and offered next week, which gave the same answer. Late in a week it blamed free time when two a day was the reason. The planner now reports what stopped it.
+- Setup's week step showed Autofill's sentence ("dashed until you keep them") above blocks that are not dashed. It keeps its own words.
+- "Autofill next week" filled the week after the one on screen once another week had been looked at. The step now carries its week, and looking at another week clears what was said.
+- Switching notifications on also announced the nudge already on screen; whether a phone is paired was read once and went stale; the switch and the cards outlived "Delete all my data" until a restart; a dismissed card was saved from inside a state updater.
+- Escape on a block being moved by keyboard also closed its card; Re-plan's Undo could sit beside "Put back."
+- A test compared the phone picture's file size with a wrong number, so the old padlock would have passed. The file is now drawn again from the drawing and compared dot by dot.
+
+### How it was checked
+- **Claude Code's check**, against stand-ins: one answering after 6 s (found, 6.3 s; the old limit would have killed it), one never answering (unchecked after 20.0 s), one printing other text (unchecked), one at 2.1.200 (too old, both versions named), and the real 2.1.333. On this Mac the real copy took 5.1 s once in five runs, and a never-run copy 5.16 s: the fault, measured.
+- **Notifications, on a copy of the installed 4.1.0 app** with only the shell's check changed (ad-hoc signed, its own data folder), 1 Dec: before, the page read "denied" and the notification failed; after, "granted", shown, and macOS asked its own question for `com.lockedin.companion`. So macOS does accept notifications from the app as it is signed.
+- **In Chrome on a test server** (the scripted engine, the clock moved where it matters), with a real mouse and keyboard: the switch refused and allowed, saved, still on in a new browser profile; a nudge fired with the switch off (card only) and on (announced once, the one already on screen not announced again); Autofill on a Tuesday, pressed again, after "Keep all", on a Saturday and a Sunday night, then "Autofill next week" and "Keep all"; 25-minute blocks against the weekly cap; the card closed by Close, Escape, a click on the page, a click on the timetable, the same block, another block; the module picker and Move inside it; Remove and Undo on a suggested and on a kept block; the link steps on a fresh folder; the Milestones block with none, some and all reached in the light, dark and high-contrast looks.
+- **Layout:** every tab at ten window sizes (735 x 600 to 1920 x 1000, with the 110% and 125% zoom sizes and Jiven's 1470 x 750), on a copy of his installed 4.1.0 data, on the warm test data and on a freshly onboarded folder, in the light and dark looks: nothing cut, spilling or overlapping that is not also so in 4.1.0, and no console errors. Progress is the same height as in 4.1.0 at every laptop size (750 px at 1470 x 750).
+- **The download website**, built with a 4.2.0 release standing in for the real one: it offers the four 4.2.0 installers, shows the first four lines of the notes under "LockedIn 4.2.0", and has no sideways scroll at a phone's width. Nothing on it needed changing for this version; its Progress demo still shows milestones as four tags.
+- **The phone app** from a local relay at a phone's size: the icon in the tab, the manifest and the install steps; the service worker installs; no errors.
+- **The packaged app** (`4.2.0-rc.1`, built on Jiven's Mac from the same code, ad-hoc signed, signature verifies), run with its own data folder holding a copy of his installed 4.1.0 data and driven through its own window:
+  - a 4.1.0 profile, which has neither new setting, opened cleanly;
+  - "On this laptop" switched on: the page was told "granted", the notification was shown, and macOS's log records it presented for `com.lockedin.companion`; the help line appeared under the switch;
+  - **after a restart, on a new address, the switch was still on and the dismissed card still dismissed**;
+  - Week: one "Plan my week", Autofill's line, the card closed by a real click on Close, by a click away and by Escape (so the window's drag regions do not swallow them), Remove and Undo;
+  - Progress: the path, and the whole path's Close taking a real click; Library and Me opened; Claude Code found, 2.1.333, signed in, Max plan;
+  - no error in the page or in the app's log.
+
+### Not checked, and what is not changed
+- **A notification banner seen by a person.** The log says macOS presented it; nobody has looked. The Windows line (`app.setAppUserModelId`) has not run on a Windows computer.
+- A nudge announced by the packaged app: its test clock is off there. It was seen in Chrome on the test server.
+- The Intel Mac, Windows and Linux installers; Safari and Firefox; a screen reader.
+- A phone's Home Screen: one that already has LockedIn keeps the old picture until it is added again.
+- A Claude Code installed with npm still cannot start from the desktop app (it cannot find Node). It now reads "couldn't check", not "too old".
+- The same nudge can be announced again after leaving the tabs for a session and coming back (the shell's record is its own): so in 4.1.0 too, and it replaces the earlier notification.
+- On Week, a block's card can sit over the block it belongs to. So in 4.1.0 too.
+- Nobody outside the build has seen the milestone path. H03's avatar is not built.
+- The local full suite on this Mac ends with three of the engine's plugin type tests timing out when it is busy (they pass alone, and in CI).
+
