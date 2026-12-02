@@ -917,7 +917,10 @@ export const CONNECT_COPY = {
 		blocker: {
 			install: "Claude Code isn't on this computer. Install it and sign in, then press Check again.",
 			signin: "Claude Code is signed out on this computer. Open it and sign in with your Claude account, then press Check again.",
-			update: "Claude Code on this computer is too old for LockedIn. Update it, then press Check again.",
+			/** Only when the version was read and is older than the engine needs (v4.2, V-124): it names both. */
+			update: (found: string | null, minimum: string | null) => `Claude Code${found ? ` ${found}` : ""} on this computer is older than LockedIn needs${minimum ? ` (${minimum})` : ""}. Update it, then press Check again.`,
+			/** The check itself failed (it did not answer in time, or not with a version). Never called "old". */
+			unchecked: "LockedIn couldn't check Claude Code on this computer. Press Check again.",
 		},
 		unavailable: "Claude Code can't be used in this build.",
 	},

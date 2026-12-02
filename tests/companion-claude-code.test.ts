@@ -19,6 +19,7 @@ import {
 	AI_PROVIDERS,
 	aiReadiness,
 	chooseModels,
+	claudeCodeBlocker,
 	claudeCodeStep,
 	claudePlanLabel,
 	CONNECT_COPY,
@@ -29,6 +30,7 @@ import {
 	type KeyProvider,
 	type SlotChoices,
 } from "../src/core/companion/index.ts";
+import { CLAUDE_VERSION_TIMEOUT_MS } from "../src/agent/claude-code/installation.ts";
 import { CompanionAi, type AiPort } from "../src/server/companion/ai.ts";
 import { CompanionError } from "../src/server/companion/errors.ts";
 import { parseClaudeSignIn } from "../src/server/companion/lh-port.ts";
@@ -45,7 +47,9 @@ describe("where a student is with Claude Code", () => {
 		["this build cannot tell", undefined, "install"],
 		["not on the computer", facts({ state: "not-found", version: null, signedIn: null, plan: null }), "install"],
 		["too old", facts({ state: "update-required", version: "2.0.1" }), "update"],
-		["its version could not be read", facts({ state: "version-unchecked", version: null }), "update"],
+		// v4.2 (V-124): a check that failed is not "too old". On a Mac a just-updated Claude Code can take over 5 s to answer.
+		["its version could not be read", facts({ state: "version-unchecked", version: null }), "unchecked"],
+		["switched on, then a check that failed", facts({ enabled: true, state: "version-unchecked", version: null, signedIn: null, plan: null }), "unchecked"],
 		["there, but signed out", facts({ signedIn: false, plan: null }), "signin"],
 		["there and signed in: one press connects", facts(), "ready"],
 		["whether it is signed in could not be asked: let them try", facts({ signedIn: null, plan: null }), "ready"],
@@ -92,6 +96,29 @@ describe("the models and whether sessions can run", () => {
 	});
 	it("removed afterwards", () => {
 		assert.equal(ready(facts({ enabled: true, state: "not-found", version: null })).blocker, CONNECT_COPY.claudeCode.blocker.install);
+	});
+	it("grown too old afterwards: the reason names the version found and the one needed (V-124)", () => {
+		const says = ready(facts({ enabled: true, state: "update-required", version: "2.0.1" })).blocker;
+		assert.equal(says, "Claude Code 2.0.1 on this computer is older than LockedIn needs (2.1.259). Update it, then press Check again.");
+	});
+	it("a check that failed afterwards is said as that, never as 'too old' (V-124)", () => {
+		const says = ready(facts({ enabled: true, state: "version-unchecked", version: null, signedIn: null, plan: null })).blocker;
+		assert.equal(says, "LockedIn couldn't check Claude Code on this computer. Press Check again.");
+		assert.doesNotMatch(says ?? "", /old|update/i);
+	});
+	it("the words for each step: only a version that was read is called old", () => {
+		assert.equal(claudeCodeBlocker("unchecked", facts({ state: "version-unchecked", version: null })), CONNECT_COPY.claudeCode.blocker.unchecked);
+		assert.equal(claudeCodeBlocker("update", facts({ state: "update-required", version: "2.1.200" })), CONNECT_COPY.claudeCode.blocker.update("2.1.200", "2.1.259"));
+		assert.equal(claudeCodeBlocker("signin", facts()), CONNECT_COPY.claudeCode.blocker.signin);
+		assert.equal(claudeCodeBlocker("install", facts()), CONNECT_COPY.claudeCode.blocker.install);
+		assert.equal(claudeCodeBlocker("ready", facts()), null);
+		assert.equal(claudeCodeBlocker("connected", facts()), null);
+		// "too old" with no version to name (it should not happen) still reads as a sentence.
+		assert.equal(CONNECT_COPY.claudeCode.blocker.update(null, "2.1.259"), "Claude Code on this computer is older than LockedIn needs (2.1.259). Update it, then press Check again.");
+	});
+	it("the engine gives a just-updated Claude Code time to answer its first check (V-124)", () => {
+		// Measured on a Mac, 1 Dec 2026: a never-run copy of 2.1.333 took 5.16 s to print its version, then 0.02 s.
+		assert.ok(CLAUDE_VERSION_TIMEOUT_MS >= 20_000);
 	});
 	it("ChatGPT's own rules are untouched", () => {
 		const chatgpt = { ...NO_CHATGPT, connected: true, allowBackgroundUse: true };
@@ -146,7 +173,8 @@ describe("connecting through Claude Code", () => {
 	const refused: [string, Partial<ClaudeCodeFacts>, string, string][] = [
 		["not on the computer", { state: "not-found", version: null, signedIn: null, plan: null }, "claude_code_install", CONNECT_COPY.claudeCode.blocker.install],
 		["signed out", { signedIn: false, plan: null }, "claude_code_signin", CONNECT_COPY.claudeCode.blocker.signin],
-		["too old", { state: "update-required", version: "2.0.1" }, "claude_code_update", CONNECT_COPY.claudeCode.blocker.update],
+		["too old", { state: "update-required", version: "2.0.1" }, "claude_code_update", CONNECT_COPY.claudeCode.blocker.update("2.0.1", "2.1.259")],
+		["could not be checked", { state: "version-unchecked", version: null, signedIn: null, plan: null }, "claude_code_unchecked", CONNECT_COPY.claudeCode.blocker.unchecked],
 	];
 	for (const [name, over, code, says] of refused)
 		it(`${name}: refused in plain words, and nothing is switched on`, async () => {
