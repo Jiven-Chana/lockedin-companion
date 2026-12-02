@@ -17,7 +17,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { Resvg } from "@resvg/resvg-js";
+import os from "node:os";
 import { LOOK, MILESTONES, MODULE_COLOURS, PROGRESS_COPY, milestonePath, milestoneSummary, milestoneToGo, phoneIconSvg } from "../src/core/companion/index.ts";
+import { ManualClock } from "../src/server/companion/clock.ts";
+import { CompanionContent } from "../src/server/companion/content.ts";
+import { ScriptedEngine } from "../src/server/companion/engines/scripted.ts";
+import { CompanionService } from "../src/server/companion/service.ts";
+import { CompanionStore } from "../src/server/companion/store.ts";
 
 const ROOT = path.join(import.meta.dirname, "..");
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), "utf-8");
@@ -97,6 +104,24 @@ describe("the words", () => {
 	});
 });
 
+describe("through the service: how many more is the milestone's own count", () => {
+	it("a new student is 10, 25 and 50 ideas from those three, and no other milestone carries a count", async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "companion-path-"));
+		const store = new CompanionStore(dir);
+		const content = new CompanionContent(store, path.join(ROOT, "companion", "content"));
+		const clock = new ManualClock(new Date(2026, 10, 23, 7));
+		const scripted = new ScriptedEngine((id) => content.scriptedSet(id));
+		const svc = new CompanionService({ store, content, clock, clockControl: { set: (t) => clock.set(t), reset: () => undefined }, engines: { scripted, learnharness: scripted }, defaultEngine: "scripted" });
+		await svc.onboardFlow({ calendar: { kind: "sample" } });
+		const ms = svc.progress().milestones;
+		assert.equal(ms.length, 15);
+		assert.deepEqual(Object.fromEntries(ms.filter((x) => "toGo" in x).map((x) => [x.id, (x as { toGo?: number }).toGo])), { "ideas-10": 10, "ideas-25": 25, "ideas-50": 50 });
+		assert.ok(ms.filter((x) => x.earnedAt).every((x) => !("toGo" in x)), "a milestone that is earned never says how many more");
+		// The path is made of exactly these rows.
+		assert.equal(milestonePath(ms).filter((s) => s.state === "next").length, 1);
+	});
+});
+
 describe("the Progress screen", () => {
 	const screen = read("components/lockedin/screens/progress.tsx");
 	const css = read("components/lockedin/lockedin.css");
@@ -147,11 +172,25 @@ describe("the phone's icon is the desktop's (V-126)", () => {
 		const first = /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(phone)!;
 		assert.deepEqual(first.slice(1, 5).map(Number), [((291 - 100) / 824) * 192, ((291 - 100) / 824) * 192, (195 / 824) * 192, (195 / 824) * 192].map((n) => Math.round(n * 100) / 100));
 	});
-	it("the picture file the home screen and notifications use is 192 by 192 and is not the old one", () => {
+	it("the picture file the home screen and notifications use is 192 by 192 and shows the same picture as the drawing", () => {
 		const png = fs.readFileSync(path.join(ROOT, "relay/web/icon-192.png"));
 		assert.equal(png.subarray(1, 4).toString(), "PNG");
 		assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192, 192]);
-		assert.notEqual(png.length, 1964, "the padlock's file");
+		// Drawn again from the drawing and compared dot by dot with the committed file (read back through the same
+		// renderer, as an image inside a drawing). The padlock, or a file not regenerated, fails here.
+		const pixels = (svg: string) => new Resvg(svg, { fitTo: { mode: "width", value: 192 } }).render().pixels;
+		const fromDrawing = pixels(phone);
+		const fromFile = pixels(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 192 192"><image width="192" height="192" xlink:href="data:image/png;base64,${png.toString("base64")}"/></svg>`);
+		assert.equal(fromFile.length, fromDrawing.length);
+		let far = 0;
+		for (let i = 0; i < fromDrawing.length; i++) if (Math.abs(fromDrawing[i]! - fromFile[i]!) > 12) far++;
+		assert.ok(far < fromDrawing.length * 0.002, `${far} of ${fromDrawing.length} values differ: run node scripts/make-icons.mjs`);
+		// And it is really the three blocks: the middle of each has its colour.
+		const at = (x: number, y: number) => "#" + [0, 1, 2].map((c) => fromFile[(y * 192 + x) * 4 + c]!.toString(16).padStart(2, "0")).join("").toUpperCase();
+		assert.deepEqual([at(67, 67), at(67, 125), at(125, 125), at(125, 67)], [MODULE_COLOURS.tangerine, MODULE_COLOURS.lime, MODULE_COLOURS.rose, LOOK.ink].map((c) => c.toUpperCase()));
+	});
+	it("the laptop app's tab icon, when it is opened in a browser, is the same picture (it was an older padlock mark)", () => {
+		assert.equal(read("app/(lockedin)/icon.svg"), phone);
 	});
 	it("the phone app still names the same two files everywhere", () => {
 		for (const f of ["relay/web/index.html", "relay/web/manifest.webmanifest", "relay/web/sw.js"]) {

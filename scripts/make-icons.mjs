@@ -32,6 +32,8 @@ const render = (size) => new Resvg(svg, { fitTo: { mode: "width", value: size } 
 const { phoneIconSvg } = await import("../src/core/companion/phone-icon.ts");
 const phoneSvg = phoneIconSvg(svg);
 writeFileSync(path.join(root, "relay", "web", "icon.svg"), phoneSvg);
+// The laptop app's own tab icon, when it is opened in a browser: the same picture (it was an older padlock mark).
+writeFileSync(path.join(root, "app", "(lockedin)", "icon.svg"), phoneSvg);
 const phonePng = new Resvg(phoneSvg, { fitTo: { mode: "width", value: 192 } }).render().asPng();
 writeFileSync(path.join(root, "relay", "web", "icon-192.png"), phonePng);
 console.log(`relay/web/icon.svg and icon-192.png — ${(phonePng.length / 1024).toFixed(1)} KB`);
