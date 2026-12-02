@@ -98,10 +98,19 @@ export function parseSlideRefs(text: string | undefined): number[] {
 
 /** The last slide a text names, in reading order ("… (Slide 12) … (Slide 4)" is 4), or null. */
 export function lastSlideRef(text: string | undefined): number | null {
-	// One space, then anything up to the bracket: the same as "\s+[^)]*", without two parts that can both take a space (v4.2.1).
-	const all = [...(text ?? "").matchAll(/\(\s*Slides?\s[^)]*\)/gi)];
+	// Each reference runs from its opening to the first closing bracket after it, and the next is looked for after that:
+	// what /\(\s*Slides?\s+[^)]*\)/g finds. As one pattern, every opening that never closes was read to the end of the text (v4.2.1).
+	const said = text ?? "";
+	const all: string[] = [];
+	const opening = /\(\s*Slides?\s/gi;
+	for (let m = opening.exec(said); m; m = opening.exec(said)) {
+		const close = said.indexOf(")", opening.lastIndex);
+		if (close < 0) break;
+		all.push(said.slice(m.index, close + 1));
+		opening.lastIndex = close + 1;
+	}
 	for (let i = all.length - 1; i >= 0; i--) {
-		const first = /\d+/.exec(all[i]![0]);
+		const first = /\d+/.exec(all[i]!);
 		if (first && Number(first[0]) > 0) return Number(first[0]);
 	}
 	return null;

@@ -203,7 +203,8 @@ export class LearnHarnessEngine implements SessionEngine {
 	 */
 	private async learnViewKeptMoving(session: CompanionSession, lecture: Lecture, now: Date) {
 		const v = this.learnView(session, lecture, now);
-		if (v.learn?.phase !== "teach" || v.learn.finished || session.state === "stopped") return v;
+		if (v.learn?.phase !== "teach" || session.state === "stopped") return v;
+		// A finished plan does not stand in the way of this: a plan is finished the moment its last check is answered, and that is the check a tutor moves on from.
 		if (v.status === "question" && markSkipped(this.record(session))) {
 			try {
 				const asked = await this.askForQuestion(this.chatId(session), LEARN_SAYS.markIt);
@@ -215,10 +216,13 @@ export class LearnHarnessEngine implements SessionEngine {
 			}
 		}
 		if (v.status !== "reply" || !tutorOwesNextStep(this.record(session))) return v;
+		const unmarked = unmarkedCheck(this.record(session));
+		// A finished plan is never asked to carry on. Its last check is still asked for its mark (v4.2.1).
+		if (v.learn.finished && !unmarked) return v;
 		const thinking = { ...v, status: "thinking" as const, activity: LEARN_COPY.writing };
 		try {
 			// A written check left unmarked is asked for its mark; anything else for the next step.
-			return (await this.askForQuestion(this.chatId(session), unmarkedCheck(this.record(session)) ? LEARN_SAYS.markIt : LEARN_SAYS.carryOn)) ? { ...thinking, teacherNudged: true } : thinking;
+			return (await this.askForQuestion(this.chatId(session), unmarked ? LEARN_SAYS.markIt : LEARN_SAYS.carryOn)) ? { ...thinking, teacherNudged: true } : thinking;
 		} catch {
 			return v;
 		}

@@ -259,6 +259,29 @@ describe("slide references are read in one pass (v4.2.1)", () => {
 			assert.ok(ms < 500, `${ms.toFixed(0)} ms`);
 		});
 	}
+	// Found by the review: the last reference was still found by a pattern that read to the end of the text from every opening that never closes.
+	it("the last reference: openings that never close do not slow it", () => {
+		const t0 = performance.now();
+		assert.equal(lastSlideRef("(Slide 3 ".repeat(20_000)), null);
+		assert.equal(lastSlideRef(`(Slide 7) ${"(Slide 3 ".repeat(20_000)}`), 7);
+		assert.equal(lastSlideRef(`${"(Slide 3 ".repeat(20_000)})`), 3);
+		assert.equal(lastSlideRef(`(${" ".repeat(50_000)}`.repeat(4)), null);
+		assert.ok(performance.now() - t0 < 500, `${Math.round(performance.now() - t0)} ms`);
+	});
+	const lasts: Array<[string, number | null]> = [
+		["See (Slide 12) and then (Slide 4).", 4],
+		["(Slides 3-5) then (slide 9, 2)", 9],
+		["(Slide 3 (and 4)) after", 3],
+		["(Slide 3 (Slide 4)", 3],
+		["(Slide 5) (Slide x)", 5],
+		["(Slide 5) (Slide 0)", 5],
+		["(Slide 5) (Slide 8", 5],
+		["( \n Slides\t6 )", 6],
+		["(Slide7)", null],
+		["Slide 4)", null],
+		["", null],
+	];
+	for (const [said, n] of lasts) it(`the last reference in ${JSON.stringify(said)} is ${n}`, () => assert.equal(lastSlideRef(said), n));
 	it("and a reference that does close after a long run of spaces is still read", () => {
 		const t0 = performance.now();
 		assert.deepEqual(parseSlideRefs(`(Slide 4${spaces})`), [4]);
@@ -297,6 +320,20 @@ describe("the verdict line is read the ways tutors write it (v4.2.1, V-129)", ()
 		["Verdict: partly: the reason is missing.", { verdict: "partly", rest: "the reason is missing." }],
 		["Verdict : right\r\nYes.", { verdict: "right", rest: "Yes." }],
 		["\n\n  Verdict: not  yet\nNo.", { verdict: "notyet", rest: "No." }],
+		// Found by the review: the feedback's own opening mark is the feedback's, and is kept.
+		["Verdict: partly. **What you got:** the method.", { verdict: "partly", rest: "**What you got:** the method." }],
+		["Verdict: right — `argmax` is the word.", { verdict: "right", rest: "`argmax` is the word." }],
+		["Verdict: partly — _almost_.", { verdict: "partly", rest: "_almost_." }],
+		["Verdict: right.**Bold** start.", { verdict: "right", rest: "**Bold** start." }],
+		// Marks that close the ones opened before the word go with the line.
+		["**Verdict: partly.** What you got is the method.", { verdict: "partly", rest: "What you got is the method." }],
+		["**Verdict: right.**\nYes.", { verdict: "right", rest: "Yes." }],
+		["**Verdict: right.**", { verdict: "right", rest: "" }],
+		// Underscores round the word, and a heading.
+		["Verdict: _partly_ — you got the method.", { verdict: "partly", rest: "you got the method." }],
+		["_Verdict: partly_ — you got the method.", { verdict: "partly", rest: "you got the method." }],
+		["### Verdict: partly\nNearly.", { verdict: "partly", rest: "Nearly." }],
+		["## **Verdict:** not yet. Look at the sign.", { verdict: "notyet", rest: "Look at the sign." }],
 		// A new line is feedback, never part of the word.
 		["Verdict: partly\nRight idea, wrong sign.", { verdict: "partly", rest: "Right idea, wrong sign." }],
 		// Still not a mark.
@@ -309,12 +346,16 @@ describe("the verdict line is read the ways tutors write it (v4.2.1, V-129)", ()
 		["Verdict: rightly so.", { verdict: null, rest: "Verdict: rightly so." }],
 		["The verdict: right.", { verdict: null, rest: "The verdict: right." }],
 		["Verdict right\nYes.", { verdict: null, rest: "Verdict right\nYes." }],
+		["Verdict: right_hand side first.", { verdict: null, rest: "Verdict: right_hand side first." }],
+		["Verdict: right2 is the answer.", { verdict: null, rest: "Verdict: right2 is the answer." }],
+		["####### Verdict: right", { verdict: null, rest: "####### Verdict: right" }],
 	];
 	for (const [said, expected] of cases) it(JSON.stringify(said.slice(0, 44)), () => assert.deepEqual(verdictOf(said), expected));
 
 	it("a long run of spaces does not slow it", () => {
 		const t0 = performance.now();
-		for (const said of [`Verdict:${" ".repeat(50_000)}`, `${" ".repeat(50_000)}Verdict: maybe`, `Verdict: partly${" ".repeat(50_000)}x`, `**${"*".repeat(50_000)}Verdict`]) assert.equal(verdictOf(said).verdict, null);
+		for (const said of [`Verdict:${" ".repeat(50_000)}`, `${" ".repeat(50_000)}Verdict: maybe`, `Verdict: partly${" ".repeat(50_000)}x`, `**${"*".repeat(50_000)}Verdict`, `#${" ".repeat(50_000)}x`, `Verdict: partly${"_ ".repeat(25_000)}x`]) assert.equal(verdictOf(said).verdict, null);
+		assert.equal(verdictOf(`Verdict: partly.${"*".repeat(50_000)}x`).rest.length, 50_001);
 		assert.ok(performance.now() - t0 < 500);
 	});
 });
@@ -418,6 +459,57 @@ describe("the tutor answers a written check with its next question, and no mark 
 	});
 });
 
+// Found by the review: the question held back names the next idea, and the plan is read from the questions asked.
+describe("a question held back for the mark does not move the plan (v4.2.1, V-130)", () => {
+	const two: PlanTree = { version: 1, nodes: [{ id: "best-response", title: "Best response" }, { id: "nash", title: "Nash equilibrium" }], edges: [{ from: "best-response", to: "nash" }] };
+	const on = (messages: LhMessage[], t: PlanTree = tree, holdQuestion = false) =>
+		mapLearnView({ messages, running: false, session: learnSession(), lecture: { id: "gt-w2-nash", title: "Nash equilibrium", module: "GT" }, tree: t, now: new Date("2026-12-02T10:10:00.000Z"), ...(holdQuestion ? { holdQuestion } : {}) }).learn!;
+	const states = (l: ReturnType<typeof on>) => l.plan!.nodes.map((n) => `${n.id}:${n.state}`).join(" ");
+	const moved = () => [...taught(), assistant([text("Now Nash."), explain("e2", { nodeId: "nash" })])];
+
+	it("shown, the next idea's question moves the plan on (as before)", () => {
+		assert.equal(states(on(moved())), "best-response:done nash:current mixed:todo");
+	});
+	it("held back, it has not: the first idea is still the current one", () => {
+		const l = on(moved(), tree, true);
+		assert.equal(states(l), "best-response:current nash:todo mixed:todo");
+		assert.equal(l.phase, "teach");
+	});
+	it("the tutor marks and goes back over the first idea: the second was never shown, and the plan is not finished", () => {
+		const msgs = [...moved(), newUserMessage(LEARN_SAYS.markIt), assistant([text("Verdict: not yet\nLook at what the other player does."), explain("e1b")])];
+		assert.equal(states(on(msgs, two)), "best-response:current nash:todo");
+		assert.equal(on(msgs, two).finished, false);
+		// Answered, with nothing asked on the second idea: still not finished, so Learn carries on.
+		const after = [...msgs, wrote("e1b"), assistant([text("Verdict: right\nYes.")], "stop")];
+		assert.equal(on(after, two).finished, false);
+	});
+	it("the tutor marks and asks the held question again: the second idea is the current one", () => {
+		const msgs = [...moved(), newUserMessage(LEARN_SAYS.markIt), assistant([text("Verdict: right\nYes."), explain("e2b", { nodeId: "nash" })])];
+		assert.equal(states(on(msgs)), "best-response:done nash:current mixed:todo");
+	});
+	it("the mark alone, with no question after it: the first idea is still the current one", () => {
+		const msgs = [...moved(), newUserMessage(LEARN_SAYS.markIt), assistant([text("Verdict: right\nYes.")], "stop")];
+		assert.equal(states(on(msgs)), "best-response:current nash:todo mixed:todo");
+	});
+	it("a held question that was shown after all, and answered, counts", () => {
+		const msgs = [...moved(), newUserMessage(LEARN_SAYS.markIt), wrote("e2")];
+		assert.equal(states(on(msgs)), "best-response:done nash:current mixed:todo");
+	});
+	it("a line of the student's own over an open question changes nothing: that question counts, as before", () => {
+		const msgs = [...moved(), newUserMessage("Wait, what is a strategy?"), assistant([text("A plan of action for a player.")], "stop")];
+		assert.equal(states(on(msgs)), "best-response:done nash:current mixed:todo");
+	});
+	it("the mark asked for after a reply with no question (v3.1) holds nothing back", () => {
+		const msgs = [...taught(), assistant([text("Good.")], "stop"), newUserMessage(LEARN_SAYS.markIt), assistant([text("Verdict: right\nYes."), explain("e2", { nodeId: "nash" })])];
+		assert.equal(states(on(msgs)), "best-response:done nash:current mixed:todo");
+	});
+	it("the first question of the teaching held back does not send the session back to its plan", () => {
+		// The answered check named no idea, so the held question is the only one that does.
+		const msgs = [...taught().slice(0, -2), assistant([text("First."), explain("e1", { nodeId: undefined })]), wrote("e1"), assistant([explain("e2", { nodeId: "nash" })])];
+		assert.equal(on(msgs, tree, true).phase, on(msgs).phase);
+	});
+});
+
 /** The engine's port with no tutor behind it: it keeps what was sent, and the test writes the tutor's turns. */
 class StandInPort implements LhPort {
 	record: LhMessage[] = [];
@@ -438,7 +530,8 @@ class StandInPort implements LhPort {
 	askSide = async () => "";
 	cost = () => 0;
 	deleteChat = () => {};
-	tree = () => tree;
+	plan: PlanTree = tree;
+	tree = () => this.plan;
 	made = () => [];
 	steer = async () => false;
 }
@@ -493,6 +586,36 @@ describe("the engine asks for the skipped mark itself (v4.2.1, V-130)", () => {
 		port.nextSend = { status: 502, error: "the tutor could not be reached" };
 		const v = await engine.view(learnSession(), lectureOf, now);
 		assert.deepEqual([v.status, v.question?.id], ["question", "e2"]);
+	});
+	// Seen with the real tutor on 2 Dec: a plan of one idea is finished the moment its check is answered, so "finished"
+	// must not stand in the way. The last check of a session is the one a tutor is most likely to move on from.
+	it("the last check of the plan is asked for its mark too", async () => {
+		const { port, engine } = start(skipped());
+		port.plan = { version: 1, nodes: [{ id: "best-response", title: "Best response" }], edges: [] };
+		assert.equal(mapLearnView({ messages: port.record, running: false, session: learnSession(), lecture: lectureOf, tree: port.plan, now }).learn?.finished, true);
+		const v = await engine.view(learnSession(), lectureOf, now);
+		assert.deepEqual(port.sent, [{ type: "text", text: LEARN_SAYS.markIt }]);
+		assert.equal(v.status, "thinking");
+	});
+	it("the last check answered with words and no mark: the mark is asked for, once", async () => {
+		const { port, engine } = start([...taught(), assistant([text("Good, that is the idea.")], "stop")]);
+		port.plan = { version: 1, nodes: [{ id: "best-response", title: "Best response" }], edges: [] };
+		const v = await engine.view(learnSession(), lectureOf, now);
+		assert.deepEqual(port.sent, [{ type: "text", text: LEARN_SAYS.markIt }]);
+		assert.deepEqual([v.status, v.learn?.finished], ["thinking", true]);
+		port.record.push(assistant([text("Verdict: right\nYes.")], "stop"));
+		const after = await engine.view(learnSession(), lectureOf, now);
+		assert.deepEqual([port.sent.length, after.status, after.learn?.step[0]?.type === "answered" ? after.learn.step[0].verdict : null], [1, "reply", "right"]);
+		// And a tutor that still gives no mark is not asked again.
+		port.record[port.record.length - 1] = assistant([text("As I said, good.")], "stop");
+		await engine.view(learnSession(), lectureOf, now);
+		assert.equal(port.sent.length, 1);
+	});
+	it("a finished plan is still never asked to carry on", async () => {
+		const { port, engine } = start([...taught(), assistant([text("Verdict: right\nYes. That is everything.")], "stop")]);
+		port.plan = { version: 1, nodes: [{ id: "best-response", title: "Best response" }], edges: [] };
+		const v = await engine.view(learnSession(), lectureOf, now);
+		assert.deepEqual([port.sent.length, v.status, v.learn?.finished], [0, "reply", true]);
 	});
 	const untouched: Array<[string, () => LhMessage[], Partial<CompanionSession>]> = [
 		["the check was marked", () => [...taught(), assistant([text("Verdict: right\nYes."), explain("e2")])], {}],

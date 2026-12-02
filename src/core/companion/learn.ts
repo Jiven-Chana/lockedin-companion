@@ -188,7 +188,7 @@ function answerOf(m: LhMessage): QuestionAnswerData | null {
  */
 const VERDICT_RE = /^\s*(?:[`*_]+\s*)?verdict:\s*(right|partly|not yet)(?:\s*[`*_]+(?:[^\S\n]*\n\s*|\s*$)|[^\S\n]*(?:\n|$))/i;
 /** The other ways (v4.2.1). After the word: the end of the line, or one mark of punctuation and then the feedback. A hyphen counts only with a space after it. */
-const VERDICT_LOOSE_RE = /^\s*(?:[`*_]+\s*)?verdict[\s`*_]*:[\s`*_]*(right|partly(?:[ \t]+right)?|not[ \t]+yet)\b[ \t\r`*_]*(?:(?:[—–:;,.!]|-(?=\s))[ \t\r`*_]*\n?|\n|$)/i;
+const VERDICT_LOOSE_RE = /^\s*(?:#{1,6}[ \t]*)?(?:[`*_]+\s*)?verdict[\s`*_]*:[\s`*_]*(right|partly(?:[ \t]+right)?|not[ \t]+yet)(?![A-Za-z0-9])[ \t\r`*_]*(?:(?:[—–:;,.!]|-(?=\s))(?:[`*_]+(?=\s|$))?[ \t\r]*\n?|\n|$)/i;
 
 /** Split a reply into its verdict line and the rest. The line is for the record; the student never sees it. */
 export function verdictOf(text: string): { verdict: Verdict | null; rest: string } {
@@ -365,6 +365,29 @@ export function learnPlan(tree: PlanTree | null | undefined, messages: readonly 
 	};
 }
 
+/**
+ * The record as the plan reads it (v4.2.1). The plan's place comes from the questions the tutor has asked, and a
+ * question LockedIn held back to ask for a mark (`markSkipped`) was never shown: left in, the idea it names would
+ * read as reached, and a plan as finished, with nothing of it seen. It is the tutor's turn just before LockedIn's
+ * line whose question was never answered, and `heldNow`, the one being held at this moment. A held question that was
+ * shown after all (the tutor did not reply) and answered counts like any other.
+ */
+function planRecord(messages: readonly LhMessage[], heldNow?: string): readonly LhMessage[] {
+	const answered = new Set<string>();
+	for (const m of messages) if (m.role === "toolResult" && answerOf(m)) answered.add(m.toolCallId);
+	const held = new Set<string>(heldNow ? [heldNow] : []);
+	let before: LhMessage | undefined;
+	for (const m of messages) {
+		if (m.role === "custom" && QUIET_MARKERS.includes(m.customType)) continue;
+		if (m.role === "user" && before?.role === "assistant" && userText(m).trim() === LEARN_SAYS.markIt) {
+			const asked = before.content.filter((b) => b.type === "toolCall" && (QUESTION_TOOLS as readonly string[]).includes(b.name));
+			if (asked.length && asked.every((b) => b.type === "toolCall" && !answered.has(b.id))) held.add(before.id);
+		}
+		before = m;
+	}
+	return held.size ? messages.filter((m) => !(m.role === "assistant" && held.has(m.id))) : messages;
+}
+
 /** The current idea has had a Check answered. */
 function currentChecked(tree: PlanTree, messages: readonly LhMessage[]): boolean {
 	const current = derivePlanStatusesLh(tree, messages).current;
@@ -462,13 +485,17 @@ export function mapLearnView(input: LearnViewInput): SessionView {
 	const learn = session.spec.learn ?? { scope: "lecture" as const, minutes: LEARN_RULES.defaultMinutes };
 	const steps = learnSteps(messages, made);
 	const step = [...steps.at(-1)!];
-	const plan = learnPlan(tree, messages);
+	const pending = pendingQuestionOf(messages as LhMessage[]);
+	// A question held back for a mark does not move the plan. It never sends a session that is teaching back to agreeing its plan.
+	const counted = planRecord(messages, input.holdQuestion ? pending?.messageId : undefined);
+	const whole = learnPlan(tree, messages);
+	const shown = counted === messages ? whole : learnPlan(tree, counted);
+	const [plan, planMessages] = shown && shown.index > 0 ? [shown, counted] : [whole, messages];
 	const probed = hasProbeDone(messages as LhMessage[]);
 	const phase = !probed ? ("probe" as const) : plan && plan.index > 0 ? ("teach" as const) : ("plan" as const);
-	const pending = pendingQuestionOf(messages as LhMessage[]);
 	const supported = !!pending && (QUESTION_TOOLS as readonly string[]).includes(pending.tool);
 	const answered = steps.length - 1;
-	const finished = !!tree && !!plan && plan.nodes.every((n) => n.state !== "todo") && currentChecked(tree, messages);
+	const finished = !!tree && !!plan && plan.nodes.every((n) => n.state !== "todo") && currentChecked(tree, planMessages);
 	const from = session.sittingFrom ?? session.openedAt;
 	const endsAt = from ? new Date(new Date(from).getTime() + learn.minutes * 60_000) : null;
 
