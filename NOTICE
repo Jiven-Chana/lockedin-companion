@@ -80,3 +80,9 @@ Modifications made for LockedIn (from 14 November 2026):
     and its check was being killed. claudeVersionReader(ms) is the same
     reader with the wait as a parameter, and
     tests/claude-code-version-runner.test.ts uses it with 2 seconds.
+  - electron/main.cjs: the shell lets LockedIn's own page show a
+    notification (DECISIONS V-125). "notifications" joins the allowed
+    permissions; the permission check compares origins for notifications
+    (it is given the page's address with a trailing slash, which never
+    matched); on Windows the app names itself to the system with
+    app.setAppUserModelId, which its notifications need.

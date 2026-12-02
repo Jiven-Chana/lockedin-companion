@@ -55,6 +55,8 @@ import { lecturesWithStatus, phoneToday, roadmap, searchLectures, tryNowLecture,
 import { assembleSlidesMarkdown, parseSlideRefs, parseSlides, slideTitles, type SlidePage } from "../../core/companion/slides.ts";
 import { nodeStatuses, splitNodeLabel, starterMap, type MapEvidence, type MapNode } from "../../core/companion/concept-map.ts";
 import { parseMermaidPlan } from "../../agent/tools/mermaid-plan.ts";
+import { cleanDismissedCards } from "../../core/companion/notify.ts";
+import { STARTER_CARDS } from "../../core/companion/policy.ts";
 import { addDays, addMinutes, atTime, dateKey, isoWeekday, isValidHM, sameDay, startOfWeek } from "../../core/companion/time.ts";
 import { hideSampleTimetable, icsToLectures, isTimed, materializeSampleTimetable, mergeTimetable, parseIcs, readsSummary, scenarioClock, type TimedLecture } from "../../core/companion/timetable.ts";
 import {
@@ -343,6 +345,16 @@ export class CompanionService {
 		if (p.eveningTime !== undefined) {
 			if (!isValidHM(p.eveningTime)) throw badRequest("eveningTime must be HH:MM");
 			prefs.eveningTime = p.eveningTime;
+		}
+		// v4.2 (V-125): kept in the profile, because the desktop app's browser storage does not survive a restart.
+		if (p.laptopNotify !== undefined) {
+			if (typeof p.laptopNotify !== "boolean") throw badRequest("laptopNotify must be true or false");
+			prefs.laptopNotify = p.laptopNotify;
+		}
+		if (p.dismissedCards !== undefined) {
+			const cards = cleanDismissedCards(p.dismissedCards);
+			if (!cards) throw badRequest(`dismissedCards must be a list of ${STARTER_CARDS.join(", ")}`);
+			prefs.dismissedCards = cards;
 		}
 		const appearance = { ...current.appearance };
 		for (const [k, v] of Object.entries(patch.appearance ?? {})) {

@@ -40,28 +40,6 @@ export function usePoll(fn: () => void, ms: number, active: boolean) {
 	}, [ms, active]);
 }
 
-/** Per-browser conveniences (desktop notifications on/off). Never state that must persist. */
-export function useLocalFlag(key: string, initial = false): [boolean, (v: boolean) => void] {
-	const [v, setV] = useState(initial);
-	useEffect(() => {
-		try {
-			const s = window.localStorage.getItem(key);
-			if (s !== null) setV(s === "1");
-		} catch {
-			/* private mode */
-		}
-	}, [key]);
-	const set = useCallback((next: boolean) => {
-		setV(next);
-		try {
-			window.localStorage.setItem(key, next ? "1" : "0");
-		} catch {
-			/* private mode */
-		}
-	}, [key]);
-	return [v, set];
-}
-
 export function fmtTime(iso: string | Date): string {
 	const d = typeof iso === "string" ? new Date(iso) : iso;
 	return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;

@@ -24,7 +24,7 @@ export default async function LockedInLayout({ children }: { children: React.Rea
 	return (
 		<html lang="en" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
 			<body>
-				<LockedInRoot initial={appearance} initialModules={modules} demo={demoEnabled()}>{children}</LockedInRoot>
+				<LockedInRoot initial={appearance} initialModules={modules} initialPrefs={profile ? { laptopNotify: profile.prefs.laptopNotify, dismissedCards: profile.prefs.dismissedCards } : null} demo={demoEnabled()}>{children}</LockedInRoot>
 			</body>
 		</html>
 	);
