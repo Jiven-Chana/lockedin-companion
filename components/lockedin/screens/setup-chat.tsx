@@ -167,7 +167,7 @@ export function SetupChatScreen() {
 
 	return (
 		<>
-			<PageHead eyebrow="Week" title={edit ? "Your routine" : "Plan my week with me"}>
+			<PageHead eyebrow="Week" title={edit ? "Your routine" : "Plan my week"}>
 				<div className="li-row" style={{ gap: 8, marginTop: 12 }}>
 					<span className="li-muted" style={{ flexGrow: 1 }}>{edit ? "Change anything, then confirm. Your week is re-planned around it." : "A few quick questions. Nothing is saved until you confirm."}</span>
 					{!form ? <button type="button" className="li-btn" onClick={() => setForm(true)}>That&apos;s it</button> : null}

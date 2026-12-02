@@ -259,12 +259,15 @@ export const lockedIn = {
 	testPhone: () => api<{ nudgeId: string; title: string; body: string; arrivesWithinSeconds: number }>("/phone/test", { method: "POST" }),
 	// v0.1 the week (F-109, F-110, F-111)
 	plan: (week?: string) => api<PlanData>(`/plan${week ? `?week=${week}` : ""}`),
-	proposePlan: (week?: string) => api<PlanData & { roomMinutes: number; fits: boolean; message: string | null }>("/plan", { body: week ? { week } : {} }),
+	/** Autofill (v4.2, V-121): it always says what it did, and names the one next step. */
+	proposePlan: (week?: string) => api<PlanData & { roomMinutes: number; fits: boolean; message: string; autofill: { added: number; message: string; next: "keep-all" | "next-week" | null } }>("/plan", { body: week ? { week } : {} }),
 	/** Start a study block (V-44): marks it started and opens its session, when there is material to open. */
 	/** Start a block in the mode it suggests, or the one chosen (step 5). */
 	startBlock: (id: string, study?: "learn" | "practise") => api<{ block: StudyBlock; sessionId: string | null }>(`/blocks/${encodeURIComponent(id)}/start`, { body: study ? { study } : {} }),
 	updateBlock: (id: string, patch: { status?: StudyBlock["status"]; date?: string; start?: string; minutes?: number; module?: string | null }) => api<StudyBlock>(`/blocks/${encodeURIComponent(id)}`, { method: "PUT", body: patch }),
 	acceptBlocks: (week: string) => api<PlanData>("/blocks/accept", { body: { week } }),
+	/** Undo of "Remove" (v4.2, V-122): the block goes back as it was. */
+	restoreBlock: (id: string, status: "accepted" | "proposed") => api<StudyBlock>(`/blocks/${encodeURIComponent(id)}/restore`, { body: { status } }),
 	replanWeek: () => api<PlanData & { message: string | null }>("/plan/replan", { method: "POST" }),
 	undoReplan: () => api<PlanData & { message: string | null }>("/plan/replan", { method: "DELETE" }),
 	planSettings: (patch: Partial<NonNullable<Profile["plan"]>>) => api<NonNullable<Profile["plan"]>>("/plan/settings", { method: "PUT", body: patch }),

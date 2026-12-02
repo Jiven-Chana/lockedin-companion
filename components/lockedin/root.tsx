@@ -9,7 +9,7 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { MOTION, moduleLook, readAppearance, themeCss, type FocusAppearance, type ModuleColour, type ModuleShape, type Profile } from "@/src/core";
+import { MOTION, moduleLook, readAppearance, themeCss, type FocusAppearance, type ModuleColour, type ModuleShape, type Profile, type StarterCard } from "@/src/core";
 import { api, lockedIn } from "./api";
 
 interface RootCtx {
@@ -23,6 +23,16 @@ interface RootCtx {
 	moduleLook: (code: string) => { colour: ModuleColour; shape: ModuleShape };
 	/** Read the student's modules again, after one was added or its colour changed. */
 	refreshModules: () => void;
+	/**
+	 * "On this laptop" and Today's dismissed cards (v4.2, V-125): in the profile, not the browser's storage, which the
+	 * desktop app loses at every start. Held here so the shell, Me and a session all know of a change at once.
+	 */
+	laptopNotify: boolean;
+	setLaptopNotify: (on: boolean) => Promise<void>;
+	dismissedCards: readonly StarterCard[];
+	dismissCard: (card: StarterCard) => void;
+	/** The desktop shell's system ("darwin", "win32", "linux"), or null in a browser. */
+	shellPlatform: string | null;
 }
 
 const Ctx = createContext<RootCtx | null>(null);
@@ -40,8 +50,41 @@ export function useLockedIn(): RootCtx {
 
 type ModuleRef = { code: string; colour?: string };
 
-export function LockedInRoot({ initial, initialModules = [], demo, children }: { initial: Partial<Profile["appearance"]> | null; initialModules?: ModuleRef[]; demo: boolean; children: React.ReactNode }) {
+export function LockedInRoot({ initial, initialModules = [], initialPrefs, demo, children }: { initial: Partial<Profile["appearance"]> | null; initialModules?: ModuleRef[]; initialPrefs?: { laptopNotify?: boolean | undefined; dismissedCards?: readonly StarterCard[] | undefined } | null; demo: boolean; children: React.ReactNode }) {
 	const [raw, setRaw] = useState<Partial<Profile["appearance"]> | null>(initial);
+	const [laptopNotify, setNotifyState] = useState(initialPrefs?.laptopNotify === true);
+	const [dismissedCards, setDismissed] = useState<readonly StarterCard[]>(initialPrefs?.dismissedCards ?? []);
+	const setLaptopNotify = useCallback(async (on: boolean) => {
+		setNotifyState(on);
+		// Not onboarded yet: keep the choice for this visit.
+		await lockedIn.updateProfile({ prefs: { laptopNotify: on } }).then((p) => setNotifyState(p.prefs.laptopNotify === true)).catch(() => undefined);
+	}, []);
+	// The latest list, for `dismissCard`: saving is a side effect, so it is not done inside a state updater.
+	const dismissedNow = useRef(dismissedCards);
+	const dismissCard = useCallback((card: StarterCard) => {
+		if (dismissedNow.current.includes(card)) return;
+		const next = [...dismissedNow.current, card];
+		dismissedNow.current = next;
+		setDismissed(next);
+		// The page keeps its own list: an answer to an earlier save must not bring back a card dismissed since.
+		void lockedIn.updateProfile({ prefs: { dismissedCards: next } }).catch(() => undefined);
+	}, []);
+	// After "Delete all my data" or a facilitator's reset the profile is another one: read the switch and the cards again.
+	const refreshProfile = useCallback(() => {
+		lockedIn.profile().then((p) => {
+			setNotifyState(p?.prefs.laptopNotify === true);
+			dismissedNow.current = p?.prefs.dismissedCards ?? [];
+			setDismissed(dismissedNow.current);
+		}).catch(() => undefined);
+	}, []);
+	useEffect(() => {
+		window.addEventListener("li:refresh", refreshProfile);
+		window.addEventListener("li:clock", refreshProfile);
+		return () => {
+			window.removeEventListener("li:refresh", refreshProfile);
+			window.removeEventListener("li:clock", refreshProfile);
+		};
+	}, [refreshProfile]);
 	const [modules, setModules] = useState<ModuleRef[]>(initialModules);
 	const refreshModules = useCallback(() => {
 		lockedIn.profile().then((p) => { if (p) setModules(p.modules.map((m) => ({ code: m.code, ...(m.colour ? { colour: m.colour } : {}) }))); }).catch(() => undefined);
@@ -127,7 +170,7 @@ export function LockedInRoot({ initial, initialModules = [], demo, children }: {
 	const css = themeCss(".li-root", appearance);
 
 	return (
-		<Ctx.Provider value={{ appearance, setAppearance, scheme, now, refreshClock, demo, moduleLook: lookOf, refreshModules }}>
+		<Ctx.Provider value={{ appearance, setAppearance, scheme, now, refreshClock, demo, moduleLook: lookOf, refreshModules, laptopNotify, setLaptopNotify, dismissedCards, dismissCard, shellPlatform: desktop?.platform ?? null }}>
 			<style suppressHydrationWarning>{css}</style>
 			<div
 				className="li-root"

@@ -841,7 +841,37 @@ export const PLAN_COPY = {
 		const m = minutes % 60;
 		return h && m ? `${h} h ${m}` : h ? `${h} h` : `${m} min`;
 	},
+	/** Setup's week step, when the total is more than the week can hold. Autofill on Week has its own words (v4.2). */
 	weekTooFull: (minutes: number) => `Your week only has room for ${PLAN_COPY.hours(minutes)}. I've planned that.`,
+	/** The one button that opens the conversation (v4.2, V-121). */
+	planMyWeek: "Plan my week",
+	/**
+	 * The instant planner (v4.2, V-121): it fills free time with suggested blocks, and always says what it did.
+	 * "From last week" is not in its name: it prefers the times kept last week, and does not copy the week.
+	 */
+	autofill: {
+		button: "Autofill my week",
+		nextWeek: "Autofill next week",
+		added: (n: number, minutes: number, anchored: boolean) =>
+			`Added ${n} suggested ${n === 1 ? "block" : "blocks"} (${PLAN_COPY.hours(minutes)})${anchored ? ", at the times you kept last week where I could" : " in your free time"}. ${n === 1 ? "It is dashed until you keep it." : "They are dashed until you keep them."}`,
+		already: (target: number) => `Your week already has your ${PLAN_COPY.hours(target)}. Nothing to add.`,
+		little: (minutes: number, n: number, thisWeek: boolean) =>
+			`Only ${PLAN_COPY.hours(minutes)} of free time is left ${thisWeek ? "this" : "that"} week, so I suggested that. ${n === 1 ? "The block is dashed until you keep it." : "The blocks are dashed until you keep them."}`,
+		none: (thisWeek: boolean) => `No free time left ${thisWeek ? "this" : "that"} week.`,
+		/** A cap of LockedIn's own is what stopped it: ten a week, or two a day when the days left have more free time than that. */
+		cap: (per: "week" | "day", planned: number, target: number) =>
+			`LockedIn suggests at most ${per === "week" ? PLAN_RULES.maxBlocksPerWeek : PLAN_RULES.maxBlocksPerDay} blocks a ${per}, so this is ${PLAN_COPY.hours(planned)} of your ${PLAN_COPY.hours(target)}.`,
+		nothing: "Nothing to add.",
+		needsTarget: "Choose a weekly target first.",
+		busy: "Filling…",
+	},
+	/** On Week before a target is chosen. */
+	noTarget: "Press “Plan my week” for a two-minute conversation, or choose a weekly target and press “Autofill my week”.",
+	/** A block's card on Week (v4.2, V-122): it closes with a word, and removing is a word too, with one Undo. */
+	close: "Close",
+	remove: "Remove",
+	removed: (start: string) => `Removed the ${start} block.`,
+	removeUndone: "Put back.",
 	checkin: (started: number, minutes: number) =>
 		`Last week: ${started} ${started === 1 ? "block" : "blocks"} started, ${PLAN_COPY.hours(minutes).replace(/ h (\d+)$/, " h $1 min")}. How did it feel?`,
 	feelings: { "too-much": "Too much", "about-right": "About right", "too-little": "Too little" } as const,
@@ -857,7 +887,7 @@ export const PLAN_COPY = {
 		gap: "a free gap in your day",
 	},
 	/** Above the timetable (v2.2, LF-10: moving a block had to be explained to two testers). */
-	dragHint: "Drag a study block to move it, or click it for Move and Remove.",
+	dragHint: "Drag a study block to move it, or click it for its options. Click away to close.",
 	/** "Re-plan the rest of my week" (v2.2): only when the student asks. A passed block is "not started", never anything worse (R-6). */
 	replan: {
 		button: "Re-plan the rest of my week",
@@ -924,7 +954,10 @@ export const CONNECT_COPY = {
 		blocker: {
 			install: "Claude Code isn't on this computer. Install it and sign in, then press Check again.",
 			signin: "Claude Code is signed out on this computer. Open it and sign in with your Claude account, then press Check again.",
-			update: "Claude Code on this computer is too old for LockedIn. Update it, then press Check again.",
+			/** Only when the version was read and is older than the engine needs (v4.2, V-124): it names both. */
+			update: (found: string | null, minimum: string | null) => `Claude Code${found ? ` ${found}` : ""} on this computer is older than LockedIn needs${minimum ? ` (${minimum})` : ""}. Update it, then press Check again.`,
+			/** The check itself failed (it did not answer in time, or not with a version). Never called "old". */
+			unchecked: "LockedIn couldn't check Claude Code on this computer. Press Check again.",
 		},
 		unavailable: "Claude Code can't be used in this build.",
 	},
@@ -936,14 +969,25 @@ export function claudePlanLabel(plan: string | null | undefined): string | null 
 	return plan[0]!.toUpperCase() + plan.slice(1).toLowerCase();
 }
 
-/** Onboarding step 2's "Where do I find my link?" (decided 24 Nov; the Birmingham route was found 24 Nov). */
+/**
+ * Onboarding step 2's "Where do I find my link?" (decided 24 Nov). v4.2 (V-123): numbered steps in Jiven's words.
+ * The button is "Connect calendar", not Download; H03 "found the calendar-linking instructions unclear and needed help".
+ */
 export const CALENDAR_COPY = {
 	findLinkLabel: "Where do I find my link?",
-	findLink: [
-		"University of Birmingham: in the myUoB app, open Calendar → Go to event → Download, then copy the link it gives you.",
-		"Google, Outlook or Apple: use the calendar's “secret iCal address” or “publish” link.",
-		"Keep it private: anyone with it can see your timetable.",
+	university: "University of Birmingham",
+	steps: [
+		"Go to the myUoB website and sign in.",
+		"Open Calendar.",
+		"Click any lecture.",
+		"Click “Go to event”. A new tab opens.",
+		"In the new tab, click “Connect calendar” at the top right, next to the Download button.",
+		"Choose “Apple Calendar”, even if you use another calendar. Then click “Next”.",
+		"Copy the link it shows.",
+		"Paste it in the box above.",
 	],
+	other: "Another university, Google or Outlook: use the calendar’s “secret iCal address” or “publish” link.",
+	private: "Keep it private: anyone with it can see your timetable.",
 } as const;
 
 /** Course material (F-104, V-18). */
@@ -1181,6 +1225,37 @@ export const NUDGE_TEXT = {
 	blockBody: (unit: string | null, firstStep: string | null, minutes: number) => (unit && firstStep ? `${unit}. ${firstStep}.` : unit ? `${unit}. ${minutes} minutes, at your own pace.` : `${minutes} minutes, at your own pace.`),
 	n5: (lectures: number, gaps: number) => `Next week: ${lectures} ${lectures === 1 ? "lecture" : "lectures"}, ${gaps} free ${gaps === 1 ? "gap" : "gaps"}. Set your study blocks?`,
 	n5Title: "Your week",
+} as const;
+
+/** Today's starter cards (F-112). A dismissed one is kept in the profile (v4.2, V-125). */
+export const STARTER_CARDS = ["slides", "plan", "phone"] as const;
+export type StarterCard = (typeof STARTER_CARDS)[number];
+
+/**
+ * Notifications on the laptop (v4.2, V-125). The desktop app cannot read the
+ * system's answer to "allow notifications?", so switching on sends one, and
+ * `help` says where to look if nothing appeared.
+ */
+export const NOTIFY_COPY = {
+	confirm: {
+		title: "LockedIn",
+		body: "Notifications are on. A question will arrive like this.",
+		/** With a phone paired the phone has the notification (V-44), so the laptop does not promise one. */
+		bodyPhone: "Notifications are on. With your phone paired, questions go to your phone.",
+	},
+	help: {
+		mac: "Nothing appeared? Turn LockedIn on in System Settings, Notifications.",
+		windows: "Nothing appeared? Turn LockedIn on in Settings, System, Notifications.",
+		linux: "Nothing appeared? Turn LockedIn on in your system's notification settings.",
+	},
+	refused: {
+		mac: "Notifications for LockedIn are switched off on this computer. Turn them on in System Settings, Notifications, LockedIn.",
+		windows: "Notifications for LockedIn are switched off on this computer. Turn them on in Settings, System, Notifications.",
+		linux: "Notifications for LockedIn are switched off on this computer. Turn them on in your system's notification settings.",
+		browser: "Notifications are blocked for this site in your browser settings.",
+	},
+	unsupported: "This browser can't show notifications.",
+	phonePaired: "Your phone is paired, so it gets the notification and this laptop shows the card only.",
 } as const;
 
 export const DEFAULT_PREFS: Profile["prefs"] = {

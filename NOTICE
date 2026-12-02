@@ -74,6 +74,18 @@ Modifications made for LockedIn (from 14 November 2026):
     line, which keeps the engine's author credited. The engine's own name
     stays in NOTICE, LICENSE, README and the credit in Me.
 - v4.2 (docs/companion/v4.2-plan.md):
+  - src/agent/claude-code/installation.ts: the version check waits 20
+    seconds, not 5 (CLAUDE_VERSION_TIMEOUT_MS; DECISIONS V-124). A copy of
+    Claude Code that has never run is inspected by macOS before it starts,
+    and its check was being killed. claudeVersionReader(ms) is the same
+    reader with the wait as a parameter, and
+    tests/claude-code-version-runner.test.ts uses it with 2 seconds.
+  - electron/main.cjs: the shell lets LockedIn's own page show a
+    notification (DECISIONS V-125). "notifications" joins the allowed
+    permissions; the permission check compares origins for notifications
+    (it is given the page's address with a trailing slash, which never
+    matched); on Windows the app names itself to the system with
+    app.setAppUserModelId, which its notifications need.
   - scripts/make-icons.mjs also writes the phone app's icon
     (relay/web/icon.svg and icon-192.png) and the laptop app's tab icon
     (app/(lockedin)/icon.svg) from the same drawing as the desktop's

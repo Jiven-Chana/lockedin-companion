@@ -10,9 +10,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BLOCK_RULES, CONFIDENCE_TAPS, GAP_COPY, PRACTISE_COPY, KEEP_GOING_QUESTIONS, MATERIALS_RULES, questionNumber, SESSION_COPY, SESSION_FAILURE_ACTIONS, sessionFailure, slidePosition, slidePositionLabel, type SessionQuestion, type SessionView } from "@/src/core";
+import { BLOCK_RULES, CONFIDENCE_TAPS, GAP_COPY, PRACTISE_COPY, KEEP_GOING_QUESTIONS, laptopNotifies, MATERIALS_RULES, questionNumber, SESSION_COPY, SESSION_FAILURE_ACTIONS, sessionFailure, slidePosition, slidePositionLabel, type SessionQuestion, type SessionView } from "@/src/core";
 import { ApiError, lockedIn, type SlideSection } from "../api";
-import { fmtDay, fmtTime, useLocalFlag, usePoll } from "../hooks";
+import { fmtDay, fmtTime, usePoll } from "../hooks";
+import { notifyPermissionNow, useLaptopNotify } from "../notify";
 import { LearnAsk } from "../learn-ask";
 import { LearnIntent } from "../learn-intent";
 import { LearnScreen } from "./learn";
@@ -48,7 +49,9 @@ export function SessionScreen({ id }: { id: string }) {
 	const [slides, setSlides] = useState<SlideSection[]>([]);
 	const [hasPdf, setHasPdf] = useState(false);
 	const [slide, setSlide] = useState<number | null>(null);
-	const [notify, setNotify] = useLocalFlag("li-notify");
+	const notify = useLaptopNotify();
+	// What to say when "Turn on" at the end of a session did not work.
+	const [notifyOffer, setNotifyOffer] = useState<string | null>(null);
 	const [onBreak, setOnBreak] = useState<number | null>(null);
 	const [breakOver, setBreakOver] = useState(false);
 	const qRef = useRef<HTMLHeadingElement>(null);
@@ -169,7 +172,8 @@ export function SessionScreen({ id }: { id: string }) {
 		if (natural) {
 			setBreakOver(true);
 			try { navigator.vibrate?.(200); } catch { /* no buzz on this device */ }
-			if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification("LockedIn", { body: SESSION_COPY.breakEnded });
+			// The break is this laptop's own, so a paired phone does not take it; it still follows the switch (v4.2, V-125).
+			if (laptopNotifies({ pref: notify.pref, permission: notifyPermissionNow(), phonePaired: false })) new Notification("LockedIn", { body: SESSION_COPY.breakEnded });
 		} else {
 			setOnBreak(null);
 			setBreakOver(false);
@@ -374,10 +378,10 @@ export function SessionScreen({ id }: { id: string }) {
 										<p style={{ margin: 0 }}>{SESSION_COPY.comingBack(view.comingBack ?? [])}</p>
 										{view.nextBlockAt ? <p className="li-note" style={{ margin: 0 }}>{SESSION_COPY.nextBlock(`${fmtDay(view.nextBlockAt, new Date())} ${fmtTime(view.nextBlockAt)}`)}</p> : null}
 										<p className="li-small li-muted" style={{ margin: 0 }}>{SESSION_COPY.noScore} {SESSION_COPY.breakRule}</p>
-										{!notify && typeof Notification !== "undefined" && Notification.permission !== "denied" ? (
+										{notifyOffer || (!notify.on && (notify.permission === "default" || notify.permission === "granted")) ? (
 											<div className="li-note li-row">
-												<span style={{ flexGrow: 1 }}>Want a desktop notification when the next one is ready?</span>
-												<button type="button" className="li-btn ghost" onClick={async () => { const p = await Notification.requestPermission(); setNotify(p === "granted"); void lockedIn.event("settings_changed", { changed: ["notifications"], granted: p === "granted" }); }}>Turn on</button>
+												<span style={{ flexGrow: 1 }}>{notifyOffer ?? "Want a desktop notification when the next one is ready?"}</span>
+												{notifyOffer ? null : <button type="button" className="li-btn ghost" onClick={async () => setNotifyOffer(await notify.turnOn())}>Turn on</button>}
 											</div>
 										) : null}
 										<div className="li-row" style={{ flexWrap: "wrap" }}>

@@ -10,8 +10,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { announceOnce, laptopNotifies } from "@/src/core";
 import { lockedIn, type Banner } from "./api";
-import { fmtTime, useLocalFlag, usePoll } from "./hooks";
+import { fmtTime, usePoll } from "./hooks";
+import { notifyPermissionNow, useLaptopNotify } from "./notify";
 import { Icon, Logo } from "./icons";
 import { useLockedIn } from "./root";
 
@@ -29,17 +31,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
 	const { now, demo } = useLockedIn();
 	const [banner, setBanner] = useState<Banner>(null);
 	const [hidden, setHidden] = useState<string | null>(null);
-	const [notify] = useLocalFlag("li-notify");
+	// "On this laptop" (v4.2, V-125): from the profile, and known here the moment it is changed in Me.
+	const notify = useLaptopNotify().pref;
 	const notified = useRef(new Set<string>());
 
-	const phonePaired = useRef(false);
+	// Whether a phone is paired, asked when there is a nudge to announce: pairing is done on Me while this shell
+	// stays up, so what it read when it was first drawn would be stale (v4.2). Unknown counts as paired: stay quiet.
+	const pairedNow = useCallback(() => lockedIn.today().then((t) => t.phonePaired).catch(() => true), []);
 	const tick = useCallback(async () => {
 		try {
 			const t = await lockedIn.tick();
 			setBanner(t.nudge);
 			// With a phone paired, the phone gets the OS notification; the laptop shows the card only (§5.2 item 5).
-			if (t.nudge && notify && !phonePaired.current && !notified.current.has(t.nudge.id) && typeof Notification !== "undefined" && Notification.permission === "granted") {
-				notified.current.add(t.nudge.id);
+			// Announced once, when first seen: one already on screen is not announced when the switch is turned on.
+			if (t.nudge && !notified.current.has(t.nudge.id) && announceOnce(notified.current, t.nudge.id, laptopNotifies({ pref: notify, permission: notifyPermissionNow(), phonePaired: await pairedNow() }))) {
 				const n = new Notification(t.nudge.title ?? "LockedIn", { body: t.nudge.text, tag: t.nudge.id });
 				n.onclick = () => {
 					window.focus();
@@ -49,10 +54,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
 		} catch {
 			/* server restarting: the next tick catches up */
 		}
-	}, [notify]);
+	}, [notify, pairedNow]);
 
 	useEffect(() => {
-		lockedIn.today().then((t) => { phonePaired.current = t.phonePaired; if (!t.onboarded) router.replace("/app/welcome"); }).catch(() => undefined);
+		lockedIn.today().then((t) => { if (!t.onboarded) router.replace("/app/welcome"); }).catch(() => undefined);
 		void tick();
 		const onClock = () => void tick();
 		window.addEventListener("li:clock", onClock);

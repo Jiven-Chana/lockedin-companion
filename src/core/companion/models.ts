@@ -119,16 +119,31 @@ export interface ClaudeCodeFacts {
 	enabled: boolean;
 }
 
-/** Where the student is: connected, one press away, or the one thing to do first. */
-export type ClaudeCodeStep = "connected" | "ready" | "signin" | "update" | "install";
+/**
+ * Where the student is: connected, one press away, or the one thing to do first.
+ * "unchecked" (v4.2, V-124): the check itself failed, which says nothing about the version's age.
+ */
+export type ClaudeCodeStep = "connected" | "ready" | "signin" | "update" | "unchecked" | "install";
 
 export function claudeCodeStep(facts: ClaudeCodeFacts | null | undefined): ClaudeCodeStep {
 	if (!facts || facts.state === "not-found") return "install";
-	// A version that could not be read is refused by the engine too, so it is not offered.
-	if (facts.state !== "meets-minimum") return "update";
+	// Only a version that was read and is older than the engine needs is "too old".
+	if (facts.state === "update-required") return "update";
+	// A version that could not be read is refused by the engine too, so it is not offered. It is not called old.
+	if (facts.state !== "meets-minimum") return "unchecked";
 	// "Could not be asked" is not "signed out": the student may try, and the first session says if it fails.
 	if (facts.signedIn === false) return "signin";
 	return facts.enabled ? "connected" : "ready";
+}
+
+/** What is in the way at a step, in the words the screen and a refused session use. Null when nothing is. */
+export function claudeCodeBlocker(step: ClaudeCodeStep, facts: Pick<ClaudeCodeFacts, "version" | "minimumVersion"> | null | undefined): string | null {
+	const says = CONNECT_COPY.claudeCode.blocker;
+	if (step === "install") return says.install;
+	if (step === "signin") return says.signin;
+	if (step === "unchecked") return says.unchecked;
+	if (step === "update") return says.update(facts?.version ?? null, facts?.minimumVersion ?? null);
+	return null;
 }
 
 /** The models a slot may use: anything from a connected provider; Vision needs image input. */
@@ -249,9 +264,9 @@ export function aiReadiness(input: {
 	const single = slotsProvider(input.slots);
 	const provider = (single && (AI_PROVIDERS as readonly string[]).includes(single) ? single : input.chatgpt.connected ? "chatgpt" : (KEY_PROVIDERS.find((p) => input.keys[p]) ?? (claude === "connected" ? "claude-code" : null))) as AiProvider | null;
 	let blocker: string | null = null;
-	// Switched on, and since then signed out, removed or grown too old: say that, not "pick a model".
-	const claudeGone = !!input.claudeCode?.enabled && used.has("claude-code") && (claude === "signin" || claude === "update" || claude === "install") ? claude : null;
-	if (claudeGone) blocker = CONNECT_COPY.claudeCode.blocker[claudeGone];
+	// Switched on, and since then signed out, removed, grown too old or not answering its check: say that, not "pick a model".
+	const claudeGone = !!input.claudeCode?.enabled && used.has("claude-code") && (claude === "signin" || claude === "update" || claude === "unchecked" || claude === "install") ? claude : null;
+	if (claudeGone) blocker = claudeCodeBlocker(claudeGone, input.claudeCode);
 	else if (!anyConnection) blocker = "Connect your AI to start.";
 	else if (!modelsReady) blocker = "Pick a model for each of Strong, Cheap and Vision.";
 	else if (used.has("chatgpt") && !input.chatgpt.allowBackgroundUse) blocker = "Background use is off for ChatGPT, so sessions can't start.";

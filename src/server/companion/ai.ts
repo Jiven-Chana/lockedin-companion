@@ -12,6 +12,7 @@ import { CONNECT_COPY } from "../../core/companion/policy.ts";
 import {
 	aiReadiness,
 	chooseModels,
+	claudeCodeBlocker,
 	claudeCodeStep,
 	KEY_PROVIDERS,
 	PROVIDER_LABEL,
@@ -135,7 +136,7 @@ export class CompanionAi {
 		const facts = await this.port.claudeCode(0);
 		const step = claudeCodeStep({ ...facts, enabled: true });
 		if (step !== "connected") {
-			const says = CONNECT_COPY.claudeCode.blocker[step as "install" | "signin" | "update"];
+			const says = claudeCodeBlocker(step, facts) ?? CONNECT_COPY.claudeCode.unavailable;
 			this.log("ai_error", { provider: "claude-code", op: "connect", message: says });
 			throw new CompanionError(`claude_code_${step}`, 409, says);
 		}

@@ -4,9 +4,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AI_COPY, MODULE_COLOUR_CHOICES, type MotionChoice, type Profile } from "@/src/core";
+import { AI_COPY, MODULE_COLOUR_CHOICES, NOTIFY_COPY, type MotionChoice, type Profile } from "@/src/core";
 import { ApiError, lockedIn, type AiFullStatus } from "../api";
-import { useData, useLocalFlag } from "../hooks";
+import { useData } from "../hooks";
+import { useLaptopNotify } from "../notify";
 import { Icon, ModuleMark } from "../icons";
 import { useLockedIn } from "../root";
 import { PageHead } from "../shell";
@@ -43,7 +44,10 @@ export function MeScreen() {
 	const profile = useData(() => lockedIn.profile());
 	const reads = useData(() => lockedIn.reads());
 	const [prefs, setPrefs] = useState<Profile["prefs"] | null>(null);
-	const [notify, setNotify] = useLocalFlag("li-notify");
+	const notify = useLaptopNotify();
+	// With a phone paired the phone has the notification (V-44): Me says so beside the switch.
+	const today = useData(() => lockedIn.today().catch(() => null));
+	const phonePaired = today.data?.phonePaired ?? false;
 	const [msg, setMsg] = useState<string | null>(null);
 	// The AI status is loaded once, by the AI panel in "Advanced"; the "Your AI" line and Voice read it from there.
 	const [ai, setAi] = useState<AiFullStatus | null>(null);
@@ -61,12 +65,13 @@ export function MeScreen() {
 		}
 	}
 	async function toggleNotify() {
-		if (notify) return setNotify(false);
-		if (typeof Notification === "undefined") return setMsg("This browser can't show notifications.");
-		const p = await Notification.requestPermission();
-		setNotify(p === "granted");
-		if (p !== "granted") setMsg("Notifications are blocked for this site in your browser settings.");
-		void lockedIn.event("settings_changed", { changed: ["notifications"], granted: p === "granted" });
+		setMsg(null);
+		if (notify.on) return void notify.turnOff();
+		// Sends one notification at once (V-125); what comes back is what to say when it could not be switched on.
+		const refused = await notify.turnOn();
+		if (refused) setMsg(refused);
+		// The line about a paired phone, read again: pairing is done on this page.
+		void today.reload();
 	}
 
 	const modules = profile.data?.modules ?? [];
@@ -110,10 +115,16 @@ export function MeScreen() {
 						<label className="li-stack" style={{ gap: 6 }}><b>until</b><input className="li-input" type="time" value={prefs.quietHours.to} onChange={(e) => savePrefs({ quietHours: { ...prefs.quietHours, to: e.target.value } })} /></label>
 					</div>
 					<div className="li-row">
-						<span style={{ flexGrow: 1 }}><b>On this laptop</b><br /><span className="li-small li-muted">A real notification here when a question is ready.</span></span>
+						<span style={{ flexGrow: 1 }}>
+							<b>On this laptop</b><br />
+							<span className="li-small li-muted">A real notification here when a question is ready.</span>
+							{/* The desktop app cannot read the system's answer, so it says where to look (v4.2, V-125). */}
+							{notify.help ? <><br /><span className="li-small li-muted">{notify.help}</span></> : null}
+							{notify.on && phonePaired ? <><br /><span className="li-small li-muted">{NOTIFY_COPY.phonePaired}</span></> : null}
+						</span>
 						<div className="li-seg" role="group" aria-label="Notifications on this laptop">
-							<button type="button" aria-pressed={!notify} onClick={() => { if (notify) void toggleNotify(); }}>Off</button>
-							<button type="button" aria-pressed={notify} onClick={() => { if (!notify) void toggleNotify(); }}>On</button>
+							<button type="button" aria-pressed={!notify.on} onClick={() => { if (notify.on) void toggleNotify(); }}>Off</button>
+							<button type="button" aria-pressed={notify.on} onClick={() => { if (!notify.on) void toggleNotify(); }}>On</button>
 						</div>
 					</div>
 				</section>
@@ -163,7 +174,7 @@ export function MeScreen() {
 				{confirmDelete ? (
 					<div className="li-row">
 						<b>Delete your profile, sessions, answers and notifications?</b>
-						<button type="button" className="li-btn primary" onClick={async () => { await lockedIn.deleteAll(); router.replace("/app/welcome"); }}>Yes, delete everything</button>
+						<button type="button" className="li-btn primary" onClick={async () => { await lockedIn.deleteAll(); window.dispatchEvent(new Event("li:refresh")); router.replace("/app/welcome"); }}>Yes, delete everything</button>
 						<button type="button" className="li-btn" onClick={() => setConfirmDelete(false)}>Keep it</button>
 					</div>
 				) : <button type="button" className="li-btn" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmDelete(true)}>Delete all my data</button>}

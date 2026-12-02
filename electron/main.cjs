@@ -53,6 +53,12 @@ const PRODUCT_NAME = "LockedIn";
 // Must run before the LH_DEV_URL suffix below — dev becomes
 // "LearnHarness-dev".
 app.setName(PRODUCT_NAME);
+// LockedIn (v4.2, DECISIONS V-125): Windows shows a notification only for an
+// app that names itself with the id its Start menu shortcut carries, which
+// is electron-builder's appId. Not run on a Windows computer by anyone yet.
+if (process.platform === "win32") {
+	try { app.setAppUserModelId("com.lockedin.companion"); } catch { /* an older shell without it: notifications stay as they were */ }
+}
 const AUTH_FILE = () => path.join(app.getPath("userData"), "auth.json");
 const DATA_DIR = () => path.join(app.getPath("userData"), "data");
 
@@ -382,7 +388,8 @@ function createWindow(url) {
 	// loopback-origin only — Electron's default is auto-approve-everything,
 	// and we do not ship that.
 	// "local-fonts": the appearance section's reading-font picker (2026-09-26).
-	const allowedPermissions = new Set(["media", "clipboard-sanitized-write", "local-fonts"]);
+	// "notifications": LockedIn's "On this laptop" switch (v4.2, DECISIONS V-125).
+	const allowedPermissions = new Set(["media", "clipboard-sanitized-write", "local-fonts", "notifications"]);
 	const fromOwnOrigin = (origin, permission) =>
 		origin === allowedOrigin() && allowedPermissions.has(permission);
 	session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
@@ -390,7 +397,13 @@ function createWindow(url) {
 		callback(fromOwnOrigin(requestOrigin, permission));
 	});
 	session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => {
-		return fromOwnOrigin(origin, permission);
+		// LockedIn (v4.2): a check is given the page's address with a trailing
+		// slash ("http://127.0.0.1:49743/"), which never equals allowedOrigin(),
+		// so the page read Notification.permission as "denied" even when the
+		// request above was granted. Compare origins, for notifications only:
+		// the other permissions keep the engine's own check.
+		const own = (() => { try { return new URL(origin).origin === allowedOrigin(); } catch { return false; } })();
+		return fromOwnOrigin(origin, permission) || (permission === "notifications" && own);
 	});
 
 	win.webContents.on("will-navigate", (event, target) => {

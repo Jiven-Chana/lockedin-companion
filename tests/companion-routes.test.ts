@@ -46,6 +46,9 @@ const r = {
 	demoFire: await import("../app/api/companion/demo/fire/route.ts"),
 	demoParticipant: await import("../app/api/companion/demo/participant/route.ts"),
 	moduleWeeks: await import("../app/api/companion/modules/[code]/weeks/route.ts"),
+	block: await import("../app/api/companion/blocks/[id]/route.ts"),
+	blockRestore: await import("../app/api/companion/blocks/[id]/restore/route.ts"),
+	plan: await import("../app/api/companion/plan/route.ts"),
 };
 
 const URL_BASE = "http://localhost:3000/api/companion";
@@ -150,6 +153,24 @@ describe("companion HTTP routes", () => {
 		const archiveDir = path.join(TMP, "companion", "archive");
 		const archived = fs.readFileSync(path.join(archiveDir, fs.readdirSync(archiveDir)[0]!), "utf-8");
 		for (const type of ["hint", "show_me", "keep_going", "session_stopped", "answer"]) assert.match(archived, new RegExp(`"type":"${type}"`), type);
+	});
+
+	it("Autofill always answers, and a removed block can be put back (v4.2, V-121, V-122)", async () => {
+		await json(r.profile.PUT(req("PUT", {})));
+		const { PUT: setTarget } = await import("../app/api/companion/plan/settings/route.ts");
+		await json(setTarget(req("PUT", { weeklyTargetMinutes: 120 })));
+		const filled = await json(r.plan.POST(req("POST", {})));
+		assert.equal(typeof filled.message, "string");
+		assert.ok(filled.message.length > 10);
+		assert.equal(filled.message, filled.autofill.message);
+		assert.ok(["keep-all", "next-week", null].includes(filled.autofill.next));
+		// A block of this week, removed and put back as it was.
+		const id = "b1";
+		await json(r.blockRestore.POST(req("POST", { status: "accepted" }), ctx({ id })), 409);
+		assert.equal((await json(r.block.PUT(req("PUT", { status: "removed" }), ctx({ id })))).status, "removed");
+		await json(r.blockRestore.POST(req("POST", { status: "started" }), ctx({ id })), 400);
+		assert.equal((await json(r.blockRestore.POST(req("POST", { status: "accepted" }), ctx({ id })))).status, "accepted");
+		await json(r.blockRestore.POST(req("POST", { status: "accepted" }), ctx({ id: "nope" })), 404);
 	});
 
 	it("a module's weeks sheet is read and saved (v4.0)", async () => {
