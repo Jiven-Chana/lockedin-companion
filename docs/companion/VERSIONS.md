@@ -776,7 +776,7 @@ Jiven, 2 Dec: "These are tiny bug fixes so we can do a v4.2.1 release since its 
 ### How it was built
 Each fix started with a table-driven test that failed (`tests/companion-v421.test.ts`, 168 cases, and one in `tests/companion-lh-integration.test.ts` with the engine's own turn loop). 2,169 companion tests pass (2,000 before). Removing each of the nine pieces of the first fixes in turn fails between 1 and 21 tests; each test for what the review found was seen to fail before its fix. No engine file is edited, and the HTTP surface is unchanged.
 
-Pull requests into `main`, each with CI green and squash-merged: #47 (the survey's closing time), #49 (the five fixes, what the review found, and these notes), #50 (the version). #48 (the website's "See the source" button) waits for Jiven's look.
+Pull requests into `main`, each with CI green and squash-merged: #47 (the survey's closing time), #49 (the five fixes, what the review found, and these notes), #50 (the version), #51 (the release candidate's record), #48 (the website's "See the source" button, merged on 3 Dec with the release).
 
 ### What an independent review found, and what was done
 A reviewer that had not written the code read the branch before the pull request. Fixed and tested: the looser verdict pattern took the feedback's own opening mark ("\*\*What you got:\*\*" lost two stars); a question held back still moved the plan, so a two-idea plan could read as finished with the second idea never shown; the last check of a plan was never asked for its mark; the last slide reference was still slow; underscores round the verdict word were not read. Recorded and not changed: the list under "Not checked, and what is not changed". The full table is in [`v4.2.1-notes.md`](v4.2.1-notes.md), section 5.
@@ -812,4 +812,19 @@ A reviewer that had not written the code read the branch before the pull request
 - The Week grid does not draw the time between midnight and the start of after-midnight quiet hours, so a block cannot be dragged there. A nudge can read "you're free until 00:00". Both so in v4.2.0.
 - The local full suite on this Mac ends with engine tests timing out when it is busy (they pass alone, and in CI).
 - **In the release candidate**, Learn was not run with a tutor, and Autofill was seen only on a week that was already full, so a first block at the end of quiet hours was seen in Chrome on the test server and not in the packaged app.
-- **Not released yet.** The tag, the published release and the installers for the other three systems wait for Jiven's word, after he has tried the release candidate.
+
+### The release (3 Dec 2026, about 16:50)
+Jiven, 3 Dec, with the release candidate and the button's screenshot in front of him: "just get the update out pls. its a minor bug fix right". He did not say whether he had run the release candidate.
+- Tag `v4.2.1` on `main` at 4fd7945, after its own green CI run. `main` there is the tree the release candidate was built from, with the record of it added.
+- "Desktop release" passed its tests, built the four installers on four machines and ended with "Verify draft release" on the draft's 11 files.
+- **The draft was tried before publishing:** its Apple Silicon app (4.2.1, `com.lockedin.companion`, signature verifies), copied out of its installer and run with its own data folder, went through the release candidate's checks with the same results: the profile opened, the five tabs opened, Me reads 4.2.1, a move to 04:00 was refused with quiet hours 02:00 to 10:00, twelve files gave the one sentence with five uploads, and no errors.
+- Published as the latest release, with its notes. The four update feeds answer 4.2.1 and the four installers download.
+- **The website** was rebuilt by the release: it offers the four 4.2.1 installers with the first lines of the notes. "See the source" (#48) went live when it was merged, shortly before.
+- **An installed 4.2.0 is offered the update, and takes it:** a copy of the released 4.2.0 app, run from a folder of its own with its own copy of data, was asked to check, downloaded and checked 4.2.1 in 95 seconds and showed "Version 4.2.1 is ready." with "Restart to update". On quitting it replaced itself with 4.2.1 (signature verifies) and opened again on the same data: six modules, ten blocks, connected, no error, no banner.
+- **An installed 4.1.0 too**, which is what Jiven's own Mac has: a copy of the app in his Applications folder was offered 4.2.1, and on quitting replaced itself with it (signature verifies).
+- **The phone relay was not deployed:** nothing under `relay/` has changed since v4.2.0.
+
+### Not checked for the release
+- "Restart to update" pressed in an installed copy (the swap was done by quitting), and Jiven's own installed copy, which checks when it next starts.
+- The Intel Mac, Windows and Linux installers and their updates: built and verified as files, never run by a person.
+- Learn with a tutor in the packaged 4.2.1: it was run on the test server only.
