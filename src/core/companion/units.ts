@@ -302,6 +302,22 @@ export async function eachFile<F extends { name: string; size?: number }, T>(fil
 }
 
 /**
+ * What is said under Attach when some of the files chosen were not added (v4.2.1): each reason once, however many
+ * files it stopped, and after them how many were left out because the session was full. Null when all went in.
+ * (Twelve files chosen used to say "A session takes up to 5 files." seven times.)
+ */
+export function attachNote(failed: readonly { name: string; error: string }[], leftOut: number): string | null {
+	const reasons = [...new Set(failed.map((f) => f.error))];
+	// The server's own refusal of a file past the limit is the same sentence: it is counted, not repeated.
+	const full = leftOut + failed.filter((f) => f.error === ATTACH_COPY.tooMany).length;
+	const other = reasons.filter((r) => r !== ATTACH_COPY.tooMany).map((error) => ({ name: "", error }));
+	const faults = other.length ? MATERIALS_COPY.couldNotRead(other) : null;
+	const limit = full ? `${ATTACH_COPY.tooMany} ${ATTACH_COPY.leftOut(full)}` : null;
+	// Another fault alone reads as it always has; with the limit after it, it ends in a full stop first.
+	return faults && limit ? `${faults}. ${limit}` : (faults ?? limit);
+}
+
+/**
  * What kind of file was attached to a Learn session (v3.1): a picture the AI
  * can read (PNG, JPEG, WebP), or any kind course material comes in. Null
  * for anything else (a Word file, a HEIC photo).

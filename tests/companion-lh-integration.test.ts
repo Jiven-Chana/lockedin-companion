@@ -105,6 +105,45 @@ describe("LearnHarnessEngine × the real turn loop", () => {
 		assert.equal((results[0] as { details: { confidence: number; thinking: string } }).details.confidence, 30);
 	});
 
+	// v4.2.1 (V-130): "Mark my answer." is sent while the tutor's next question is open. The engine must take a typed
+	// line over an open question, give the model a closed record (no call left without a result), and show the
+	// question the tutor asks after it.
+	it("a line sent over an open question reaches the tutor with the question closed, and its next question is shown", async () => {
+		const contexts: { role: string; toolCallId?: string; text: string }[][] = [];
+		const see = (ctx: { messages: unknown[] }) => contexts.push((ctx.messages as { role: string; toolCallId?: string; content?: unknown }[]).map((m) => ({ role: m.role, ...(m.toolCallId ? { toolCallId: m.toolCallId } : {}), text: JSON.stringify(m.content ?? "") })));
+		const faux = createFauxCore({});
+		faux.setResponses([
+			(ctx) => (see(ctx), fauxAssistantMessage([fauxText("What is a persona for (Slide 4)?"), fauxToolCall("quiz", quiz(1), { id: "call_1" })], { stopReason: "toolUse" })),
+			// The fault: the answer gets no words at all, only the next question.
+			(ctx) => (see(ctx), fauxAssistantMessage([fauxToolCall("quiz", quiz(2), { id: "call_2" })], { stopReason: "toolUse" })),
+			(ctx) => (see(ctx), fauxAssistantMessage([fauxText("Verdict: partly\nYou named the goal but not whose."), fauxToolCall("quiz", quiz(3), { id: "call_3" })], { stopReason: "toolUse" })),
+		]);
+		const model = { model: faux.getModel(), streamFn: faux.streamSimple };
+		const port = createLearnHarnessPort({ buildAgent: (opts) => createTeacherAgent(undefined, { engine: model, messages: opts.messages }), model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+		const engine = new LearnHarnessEngine(port, { pollMs: 5 });
+		const base: CompanionSession = { id: "s3", engine: "learnharness", spec: specFor("post-lecture", lecture.id, DEFAULT_PREFS), budget: 5, answered: 0, createdAt: "", state: "preparing" };
+		const session = { ...base, ...(await engine.start(base, { title: "t", openingMessage: "APP SESSION", misses: [] })), state: "ready" } as CompanionSession;
+		await engine.waitUntilReady(session, 5_000);
+		const v1 = await engine.view(session, lecture);
+		await engine.answer(session, { questionId: "call_1", indices: [v1.question!.options[0]!.index], confidence: 60 }, new Date());
+		await until(engine, session, (v) => v.status === "question" && v.question?.id === "call_2");
+
+		assert.deepEqual(await port.send(session.chatId!, { type: "text", text: "Mark my answer." }), { status: 200 });
+		const v3 = await until(engine, session, (v) => v.status === "question" && v.question?.id === "call_3");
+		assert.equal(v3.answered, 1, "the question set aside is not an answer");
+
+		// What the model was given for that turn: its own question closed by a result, then the line.
+		const given = contexts[2]!;
+		assert.equal(given.at(-1)!.role, "user");
+		assert.match(given.at(-1)!.text, /Mark my answer\./);
+		assert.ok(given.some((m) => m.role === "toolResult" && m.toolCallId === "call_2"), "the open question was closed for the model");
+		const calls = given.filter((m) => m.role === "assistant").flatMap((m) => [...m.text.matchAll(/"id":"(call_\d)"/g)].map((x) => x[1]));
+		for (const id of calls) assert.ok(given.some((m) => m.role === "toolResult" && m.toolCallId === id), `${id} has a result`);
+		// And the record LockedIn reads: one real answer, and the line as the newest thing typed.
+		const record = chatStore.getChat(session.chatId!)!.messages;
+		assert.equal(record.filter((m) => m.role === "toolResult" && (m as { details?: { dismissed?: boolean } | null }).details && !(m as { details: { dismissed?: boolean } }).details.dismissed).length, 1);
+	});
+
 	it("a stale answer is refused by our engine before LearnHarness sees it", async () => {
 		const { factory } = fakeTeacher();
 		const port = createLearnHarnessPort({ buildAgent: factory, model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });

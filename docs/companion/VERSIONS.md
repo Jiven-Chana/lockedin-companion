@@ -760,3 +760,56 @@ Jiven, 2 Dec, after seeing the website's preview: "looks great from what Im seei
 - **The hi-fi video survey on the website** (pull request #45, a draft): Jiven's patch adds a "Feedback" section with four clips and a button to a Google Form. Its four clip ids and the form's link are still placeholders, and a test fails while any is left, so it cannot be merged, and so cannot go live, half-filled. Jishnu is to fill them in. It goes live by itself when merged.
 - A teammate's patch for the "too old" fault (`claude-code-version-unchecked.patch`) arrived after #39 had fixed the same fault. Its longer message ("Open Terminal and run claude --version…") and the install link on a failed check were not taken; Jiven had chosen the shorter words.
 
+
+## v4.2.1: stability fixes after a stress test (2 Dec 2026)
+
+Jiven, 2 Dec: "These are tiny bug fixes so we can do a v4.2.1 release since its not major its just for stability. Of course we need to ensure we mitigate the risk of this change as much as possible and make sure nothing else breaks with thorough testing." What was reported, what he decided and what is still open are in [`v4.2.1-notes.md`](v4.2.1-notes.md); the decisions are V-128 to V-132.
+
+### What it does
+- **Quiet hours that start after midnight are kept** (V-128). With 00:30 to 08:00 or 02:00 to 10:00, v4.2.0 read the whole day as free and planned inside them. A day's study time now runs from their end to midnight, for "Plan my week", "Autofill my week", the "move to" times, the phone's free times and the free time nudges use. A block moved by hand is refused ("That's in your quiet hours.") only where it overlaps them. The usual hours, which cross midnight, plan exactly as before.
+- **A tutor that moves on without marking is asked for the mark** (V-130). A written check answered by the tutor's next question, with no verdict, used to stay unmarked for good. LockedIn holds that question back and sends "Mark my answer." once. The held question does not move the plan, and the last check of a plan is asked for its mark too.
+- **The verdict line is read the ways tutors write it** (V-129): "\*\*Verdict:\*\* partly", "Verdict: partly right", "Verdict: Partly.", "Verdict: partly — you got the method…", underscores round the word, a heading. What v3.1's pattern read, it still reads the same.
+- **Slide references cannot stall.** "(Slide" and a long run of spaces took seconds to read; so did the last reference in a text full of openings that never close. Both are read in one pass and give the same answers.
+- **Too many files are said once** (V-131): "A session takes up to 5 files. 7 were not added." Files past the limit are not uploaded.
+- **The website:** the survey line reads "Open until Friday 4 December, 09:00." (#47, live). A "See the source" button with GitHub's mark sits beside "Download LockedIn" (#48).
+
+### How it was built
+Each fix started with a table-driven test that failed (`tests/companion-v421.test.ts`, 168 cases, and one in `tests/companion-lh-integration.test.ts` with the engine's own turn loop). 2,169 companion tests pass (2,000 before). Removing each of the nine pieces of the first fixes in turn fails between 1 and 21 tests; each test for what the review found was seen to fail before its fix. No engine file is edited, and the HTTP surface is unchanged.
+
+Pull requests into `main`, each with CI green and squash-merged: #47 (the survey's closing time), #49 (the five fixes, what the review found, and these notes), #50 (the version). #48 (the website's "See the source" button) waits for Jiven's look.
+
+### What an independent review found, and what was done
+A reviewer that had not written the code read the branch before the pull request. Fixed and tested: the looser verdict pattern took the feedback's own opening mark ("\*\*What you got:\*\*" lost two stars); a question held back still moved the plan, so a two-idea plan could read as finished with the second idea never shown; the last check of a plan was never asked for its mark; the last slide reference was still slow; underscores round the verdict word were not read. Recorded and not changed: the list under "Not checked, and what is not changed". The full table is in [`v4.2.1-notes.md`](v4.2.1-notes.md), section 5.
+
+### How it was checked
+- **v4.2.0's rules against v4.2.1's, on random input** (London and UTC):
+  - 600,000 slide texts: no difference in either function.
+  - 600,000 verdict lines: all 11,824 that v4.2.0 read are read the same, with the same words after them; 122,835 more are read.
+  - 4,000 weeks, among them both weeks the clocks change: with the usual quiet hours (1,820 weeks) and with none (220), every planner answer and every nudge is identical. With quiet hours that start after midnight (1,960 weeks), v4.2.0 offered 6,646 blocks inside them, in 1,227 of the weeks; v4.2.1 offers none in UTC and 3 in London, all on 25 Oct 2026 with quiet hours ending between 01:00 and 02:00 (the repeated hour: see below).
+  - The reviewer's own runs: 3 million slide texts and 4 million verdict lines, no difference.
+- **Timings on this Mac:** "(Slide" and 2,000 spaces, 6,263 ms before and 0.1 ms after (2,000,000 spaces: 8.7 ms). 8,000 openings that never close, 475 ms before and under 1 ms after. "Verdict: partly", 20,000 spaces and a letter, 510 ms before and 0.3 ms after: the v3.1 pattern was slow too.
+- **Week, in Chrome on a test server** (the clock at 00:10 on a Monday): quiet hours 02:00 to 10:00, 00:30 to 08:00 and 00:00 to 09:00 each give a first block at their end and no block inside them; 22:00 to 08:00 gives 08:00 as before. By hand: 00:30 allowed with quiet hours from 02:00, 01:30 and 04:00 refused, 23:30 refused as crossing midnight. No page errors.
+- **Attach, in Chrome with the real file chooser:** twelve files chosen gives five attached, five uploads and "A session takes up to 5 files. 7 were not added."; one more when full gives "1 was not added." and no upload; a Word file among three too many names the Word file and counts the rest; a Word file alone, with room, reads as it did in v4.2.0. The note fits at 1470, 900 and 390 wide.
+- **Learn with the real tutor** (the ChatGPT route, two short sessions, about fourteen tutor turns):
+  - a check the tutor marked itself was read ("partly"); one it answered with feedback and no verdict was asked for its mark by the v3.1 rule and got it;
+  - the fault, made by removing the tutor's mark turn from a real record so the answer was followed by its next question: LockedIn held the question, sent its line, and the tutor marked the answer, both times. The plan stayed on the first idea while it did, then "Carry on" brought the same question back and the plan moved to the second;
+  - the record left when the app is closed while the mark is written (the held question answered after LockedIn's line): accepted, and the answer marked.
+- **CI's checks** (`companion:check`, typecheck, lint, the full suite) on the branch.
+- **The packaged app** (`4.2.1-rc.1`, built on Jiven's Mac from the code `main` holds after #50, ad-hoc signed, signature verifies, `com.lockedin.companion`), run with its own data folder holding a copy of data last used by 4.2.0's release candidate, and driven through its own window:
+  - the profile opened, with its six modules and 117 lectures, connected through Claude Code; Today, Week, Progress, Library and Me opened with no sideways scroll, and Me reads 4.2.1;
+  - with quiet hours set to 02:00 to 10:00, a block moved by hand to 04:00 was refused ("That's in your quiet hours."), which v4.2.0 allowed; Autofill, on a week already holding ten blocks, added one at 17:30 and none inside quiet hours; the usual hours were put back;
+  - twelve files chosen at the start of a Learn session: five attached, five uploads, "A session takes up to 5 files. 7 were not added.";
+  - no error in the page, and none in the app's log before it was closed.
+
+### Not checked, and what is not changed
+- **The score pays more for wrong-then-right** (40) than right first time (35). Not changed: a line for the deck ([`v4.2.1-notes.md`](v4.2.1-notes.md), section 4).
+- **When the clocks go back**, "move to" can offer the repeated hour, and with quiet hours ending between 01:00 and 02:00 on that night the planner can put a block in it. **A phone with the wrong clock** shifts Progress. Neither is changed.
+- **Quiet hours in the daytime** (12:00 to 13:00) now leave 13:00 to midnight; v4.2.0 ignored them. Whether the morning should stay free is a question for Jiven.
+- **After a mark LockedIn asked for, the real tutor stops**; the student presses "Carry on" and the question comes back. So already when a tutor writes back with no mark (v3.1). The held question's opening words stay on screen above the mark.
+- **The tutor moving on with no mark was not seen by itself** in these runs. The Claude API and Claude Code routes were not run.
+- A session from v4.2.0 left on an open question after an unmarked check has that question held, and asked again, the first time it is opened. If the line cannot be sent the question is shown, and a reload asks again.
+- "Verdict: partly (…)" and "Verdict: right ✅" are not read as marks; LockedIn then asks for the mark.
+- The Week grid does not draw the time between midnight and the start of after-midnight quiet hours, so a block cannot be dragged there. A nudge can read "you're free until 00:00". Both so in v4.2.0.
+- The local full suite on this Mac ends with engine tests timing out when it is busy (they pass alone, and in CI).
+- **In the release candidate**, Learn was not run with a tutor, and Autofill was seen only on a week that was already full, so a first block at the end of quiet hours was seen in Chrome on the test server and not in the packaged app.
+- **Not released yet.** The tag, the published release and the installers for the other three systems wait for Jiven's word, after he has tried the release candidate.

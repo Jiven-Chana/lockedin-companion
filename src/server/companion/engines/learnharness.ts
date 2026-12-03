@@ -15,7 +15,7 @@ import type { PlanTree } from "../../../core/contracts.ts";
 import { hasProbeDone, needsContinuation, pendingQuestionOf, type LhMessage } from "../../../core/native-messages.ts";
 import { QUESTION_TOOLS, toolQuestionKind } from "../../../core/pending.ts";
 import { dismissedAnswer } from "../../../core/question-core.ts";
-import { learnSteps, mapLearnView, tutorOwesNextStep, unmarkedCheck, type LearnMade } from "../../../core/companion/learn.ts";
+import { learnSteps, mapLearnView, markSkipped, tutorOwesNextStep, unmarkedCheck, type LearnMade } from "../../../core/companion/learn.ts";
 import { ATTACH_COPY, HINT_REQUEST, keepGoingText, LEARN_COPY, LEARN_SAYS, PREPARE_RULES, SESSION_COPY, SHOW_ME_THINKING, TEACHER_RULES } from "../../../core/companion/policy.ts";
 import { answerRecordFrom, AnswerInputError, gradeAnswer, questionDataFromCall } from "../../../core/companion/question-data.ts";
 import { mapChatToView, SUPPORTED_QUESTION_TOOLS } from "../../../core/companion/view-mapper.ts";
@@ -139,9 +139,9 @@ export class LearnHarnessEngine implements SessionEngine {
 		return session.spec.learn ? QUESTION_TOOLS : SUPPORTED_QUESTION_TOOLS;
 	}
 
-	private learnView(session: CompanionSession, lecture: Pick<Lecture, "id" | "title" | "module">, now: Date) {
+	private learnView(session: CompanionSession, lecture: Pick<Lecture, "id" | "title" | "module">, now: Date, holdQuestion = false) {
 		const chatId = this.chatId(session);
-		return mapLearnView({ messages: this.record(session), running: this.port.running(chatId), failure: this.port.failure(chatId), session, lecture, tree: this.port.tree(chatId), now, made: this.port.made(chatId) });
+		return mapLearnView({ messages: this.record(session), running: this.port.running(chatId), failure: this.port.failure(chatId), session, lecture, tree: this.port.tree(chatId), now, made: this.port.made(chatId), ...(holdQuestion ? { holdQuestion } : {}) });
 	}
 
 	/** Learn is ready when the tutor's first question is on screen, or it has spoken and is waiting. It is never hurried along. */
@@ -197,15 +197,32 @@ export class LearnHarnessEngine implements SessionEngine {
 	/**
 	 * Learn: while teaching, a tutor that reacts to an answer and stops is
 	 * asked to carry on, once per stop, so the student is not left pressing a
-	 * button after every answer.
+	 * button after every answer. A tutor that answers a written check with its
+	 * next question and no mark (v4.2.1, V-130) is asked for the mark first,
+	 * once per answer: that question is held back, and it asks again after.
 	 */
 	private async learnViewKeptMoving(session: CompanionSession, lecture: Lecture, now: Date) {
 		const v = this.learnView(session, lecture, now);
-		if (v.status !== "reply" || v.learn?.phase !== "teach" || v.learn.finished || session.state === "stopped" || !tutorOwesNextStep(this.record(session))) return v;
+		if (v.learn?.phase !== "teach" || session.state === "stopped") return v;
+		// A finished plan does not stand in the way of this: a plan is finished the moment its last check is answered, and that is the check a tutor moves on from.
+		if (v.status === "question" && markSkipped(this.record(session))) {
+			try {
+				const asked = await this.askForQuestion(this.chatId(session), LEARN_SAYS.markIt);
+				const held = this.learnView(session, lecture, now, true);
+				return asked ? { ...held, teacherNudged: true } : held;
+			} catch {
+				// The mark could not be asked for: the question is shown, as it was before v4.2.1.
+				return v;
+			}
+		}
+		if (v.status !== "reply" || !tutorOwesNextStep(this.record(session))) return v;
+		const unmarked = unmarkedCheck(this.record(session));
+		// A finished plan is never asked to carry on. Its last check is still asked for its mark (v4.2.1).
+		if (v.learn.finished && !unmarked) return v;
 		const thinking = { ...v, status: "thinking" as const, activity: LEARN_COPY.writing };
 		try {
 			// A written check left unmarked is asked for its mark; anything else for the next step.
-			return (await this.askForQuestion(this.chatId(session), unmarkedCheck(this.record(session)) ? LEARN_SAYS.markIt : LEARN_SAYS.carryOn)) ? { ...thinking, teacherNudged: true } : thinking;
+			return (await this.askForQuestion(this.chatId(session), unmarked ? LEARN_SAYS.markIt : LEARN_SAYS.carryOn)) ? { ...thinking, teacherNudged: true } : thinking;
 		} catch {
 			return v;
 		}
