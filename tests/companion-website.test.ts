@@ -195,6 +195,16 @@ describe("what the page must say and do", () => {
 		assert.match(section, /Open until Friday 4 December, 09:00\./);
 		assert.doesNotMatch(html, /Thursday 3 December/);
 	});
+	// Jiven, 2 Dec: "Next to downloads you can have 'see the source' and its a github logo ... someone whose interested
+	// in the repo has to scroll all the way down to the bottom."
+	it("the source code is one press from the top: a button beside the download, with GitHub's mark", () => {
+		const row = /<div class="download-row">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+		assert.ok(row.indexOf("data-download-main") >= 0 && row.indexOf("data-download-main") < row.indexOf("data-source-button"), "the download first, the source beside it");
+		assert.match(row, /<a class="btn big" href="https:\/\/github\.com\/Jiven-Chana\/lockedin-companion" data-source-button><svg class="mark-github" viewBox="0 0 16 16" aria-hidden="true" focusable="false">[\s\S]*<\/svg>See the source<\/a>/);
+		assert.ok(html.indexOf("data-source-button") < html.indexOf('id="two"'), "above everything but the heading");
+		// The mark takes the button's colour, so it follows the light and dark looks.
+		assert.match(read("website/styles.css"), /\.mark-github \{[^}]*fill: currentColor/);
+	});
 	it("the page asks nothing of GitHub in the visitor's browser", () => {
 		assert.doesNotMatch(read("website/site.js"), /fetch\(|XMLHttpRequest|api\.github\.com/);
 	});
